@@ -19,12 +19,21 @@
 
 package org.nd4j.examples.samediff.quickstart.training;
 
+import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.config.*;
 import org.nd4j.autodiff.samediff.peft.LoraAdapterCache;
+import org.nd4j.autodiff.samediff.peft.PeftModel;
+import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Specialized PEFT Method Configuration Examples.
@@ -316,6 +325,91 @@ public class SpecializedPEFTConfigExample {
         log.info("  | Adapters | ~0.5-2%    | Med      | Classic PEFT (NLP tasks)         |");
         log.info("  +----------+------------+----------+----------------------------------+");
 
+        // =====================================================================
+        // 8. Live Execution — Applying LoHa, LoKr, LoftQ & Hot-Swapping via LoraAdapterCache
+        // =====================================================================
+        log.info("=== 8. Live Execution (LoHa, LoKr, LoftQ & LoraAdapterCache) ===");
+        Nd4j.getRandom().setSeed(42);
+        INDArray sampleInput = Nd4j.randn(DataType.FLOAT, 2, 16);
+
+        LohaConfig liveLoha = LohaConfig.builder()
+                .dim(4)
+                .alpha(1.0)
+                .targetModules(Arrays.asList("q_proj", "v_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        runSpecializedPeft("LoHa", liveLoha, sampleInput);
+
+        LokrConfig liveLokr = LokrConfig.builder()
+                .dim(4)
+                .alpha(1.0)
+                .factor(-1)
+                .targetModules(Arrays.asList("q_proj", "v_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        runSpecializedPeft("LoKr", liveLokr, sampleInput);
+
+        LoftQConfig liveLoftQ = LoftQConfig.builder()
+                .r(4)
+                .loraAlpha(8)
+                .quantBits(4)
+                .numIterations(1)
+                .targetModules(Arrays.asList("q_proj", "v_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        runSpecializedPeft("LoftQ", liveLoftQ, sampleInput);
+
+        // Live LoraAdapterCache register + apply demonstration
+        LoraConfig cacheLoraCfg = LoraConfig.builder()
+                .r(4)
+                .loraAlpha(8)
+                .targetModules(Arrays.asList("q_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        PeftModel cachedBase = PeftModel.fromPretrained(buildCompactModel(), cacheLoraCfg);
+        Map<String, INDArray> adapterWeights = new LinkedHashMap<>();
+        for (String varName : cachedBase.getModel().variableNames()) {
+            if (varName.contains("lora")) {
+                INDArray arr = cachedBase.getModel().getVariable(varName).getArr();
+                if (arr != null) {
+                    adapterWeights.put(varName, arr.dup().addi(0.01));
+                }
+            }
+        }
+        try (LoraAdapterCache liveCache = new LoraAdapterCache(2, 4)) {
+            liveCache.registerAdapter("domain_a", adapterWeights, false);
+            liveCache.applyAdapter("domain_a", cachedBase.getModel());
+            INDArray swappedOut = cachedBase.getModel().outputSingle(
+                    Collections.singletonMap("input", sampleInput), "output");
+            log.info("  LoraAdapterCache: cached={}, active={}, output shape={}, stats={}",
+                    liveCache.isCached("domain_a"),
+                    liveCache.getActiveAdapterName(),
+                    Arrays.toString(swappedOut.shape()),
+                    liveCache.getStats());
+        }
+
         log.info("**************** Specialized PEFT Config Example finished ********************");
+    }
+
+    private static SameDiff buildCompactModel() {
+        SameDiff sd = SameDiff.create();
+        SDVariable input = sd.placeHolder("input", DataType.FLOAT, -1, 16);
+        SDVariable qProj = sd.var("q_proj", Nd4j.randn(DataType.FLOAT, 16, 16).muli(0.05));
+        SDVariable vProj = sd.var("v_proj", Nd4j.randn(DataType.FLOAT, 16, 8).muli(0.05));
+        SDVariable hidden = sd.nn.relu(sd.mmul(input, qProj), 0.0);
+        SDVariable output = sd.mmul("output", hidden, vProj);
+        sd.setOutputs(output.name());
+        return sd;
+    }
+
+    private static void runSpecializedPeft(String label, PeftConfig config, INDArray sampleInput) {
+        PeftModel peft = PeftModel.fromPretrained(buildCompactModel(), config);
+        INDArray out = peft.getModel().outputSingle(Collections.singletonMap("input", sampleInput), "output");
+        log.info("  {}: trainable={}/{} ({}%), output shape={}",
+                label,
+                peft.getTrainableParameterCount(),
+                peft.getTotalParameterCount(),
+                String.format("%.2f", peft.getTrainablePercentage()),
+                Arrays.toString(out.shape()));
     }
 }

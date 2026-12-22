@@ -80,9 +80,9 @@ public class Python4jBasicsExample {
         try (PythonGIL gil = PythonGIL.lock()) {
             // getVariable() fetches a named variable from the Python namespace and
             // converts it to the Java type described by the PythonTypes argument.
-            PythonVariable<Integer> xVar = PythonExecutioner.getVariable("x", PythonTypes.INT);
+            PythonVariable<Long> xVar = PythonExecutioner.getVariable("x", PythonTypes.INT);
             PythonVariable<String> msgVar = PythonExecutioner.getVariable("message", PythonTypes.STR);
-            PythonVariable<Integer> sqVar = PythonExecutioner.getVariable("squared", PythonTypes.INT);
+            PythonVariable<Long> sqVar = PythonExecutioner.getVariable("squared", PythonTypes.INT);
 
             System.out.println("x       = " + xVar.getValue());    // 3
             System.out.println("message = " + msgVar.getValue());  // Hello from Python4j!
@@ -98,18 +98,18 @@ public class Python4jBasicsExample {
             // Build an input PythonVariables collection from PythonVariable objects.
             // PythonVariable<T>(name, PythonTypes.XXX, javaValue) wraps any Java value.
             PythonVariables inputs = new PythonVariables();
-            inputs.addInt("a", 10L);
-            inputs.addFloat("b", 3.14);
-            inputs.addStr("label", "result");
+            inputs.add("a", PythonTypes.INT, 10L);
+            inputs.add("b", PythonTypes.FLOAT, 3.14);
+            inputs.add("label", PythonTypes.STR, "result");
 
             // Declare the output variable we want back -- no value yet, just the name and type.
             PythonVariables outputs = new PythonVariables();
-            outputs.addFloat("product");
+            outputs.add(new PythonVariable<>("product", PythonTypes.FLOAT));
 
             String code = "product = a * b";
             PythonExecutioner.exec(code, inputs, outputs);
 
-            double product = outputs.getFloatValue("product");
+            double product = (Double) outputs.get("product").getValue();
             System.out.println("a=" + 10 + ", b=" + 3.14 + " => a * b = " + product);
         }
 
@@ -123,11 +123,11 @@ public class Python4jBasicsExample {
             List<Object> numbers = Arrays.asList(1, 2, 3, 4, 5);
 
             PythonVariables inputs = new PythonVariables();
-            inputs.addList("numbers", numbers);
+            inputs.add("numbers", PythonTypes.LIST, numbers);
 
             PythonVariables outputs = new PythonVariables();
-            outputs.addFloat("total");
-            outputs.addInt("count");
+            outputs.add(new PythonVariable<>("total", PythonTypes.FLOAT));
+            outputs.add(new PythonVariable<>("count", PythonTypes.INT));
 
             String code =
                 "total = float(sum(numbers))\n" +
@@ -136,8 +136,8 @@ public class Python4jBasicsExample {
             PythonExecutioner.exec(code, inputs, outputs);
 
             System.out.println("numbers = " + numbers);
-            System.out.println("sum     = " + outputs.getFloatValue("total"));
-            System.out.println("count   = " + outputs.getIntValue("count"));
+            System.out.println("sum     = " + outputs.get("total").getValue());
+            System.out.println("count   = " + outputs.get("count").getValue());
         }
 
         // -------------------------------------------------------------------------
@@ -152,17 +152,17 @@ public class Python4jBasicsExample {
             config.put("batch_size", 32);
 
             PythonVariables inputs = new PythonVariables();
-            inputs.addDict("config", config);
+            inputs.add("config", PythonTypes.DICT, config);
 
             PythonVariables outputs = new PythonVariables();
-            outputs.addStr("summary");
+            outputs.add(new PythonVariable<>("summary", PythonTypes.STR));
 
             String code =
                 "summary = f\"lr={config['lr']}, epochs={config['epochs']}, batch={config['batch_size']}\"";
 
             PythonExecutioner.exec(code, inputs, outputs);
             System.out.println("config dict = " + config);
-            System.out.println("summary     = " + outputs.getStrValue("summary"));
+            System.out.println("summary     = " + outputs.get("summary").getValue());
         }
 
         // -------------------------------------------------------------------------
@@ -205,12 +205,12 @@ public class Python4jBasicsExample {
 
         try (PythonGIL gil = PythonGIL.lock()) {
             PythonVariables inputs = new PythonVariables();
-            inputs.addInt("threshold", 50L);
-            inputs.addInt("value", 75L);
+            inputs.add("threshold", PythonTypes.INT, 50L);
+            inputs.add("value", PythonTypes.INT, 75L);
 
             PythonVariables outputs = new PythonVariables();
-            outputs.addInt("is_above");   // Python bool comes back as int (1/0)
-            outputs.addStr("verdict");
+            outputs.add(new PythonVariable<>("is_above", PythonTypes.INT));   // Python bool comes back as int (1/0)
+            outputs.add(new PythonVariable<>("verdict", PythonTypes.STR));
 
             String code =
                 "is_above = int(value > threshold)\n" +
@@ -219,8 +219,8 @@ public class Python4jBasicsExample {
             PythonExecutioner.exec(code, inputs, outputs);
 
             System.out.println("value=" + 75 + ", threshold=" + 50);
-            System.out.println("is_above = " + (outputs.getIntValue("is_above") == 1));
-            System.out.println("verdict  = " + outputs.getStrValue("verdict"));
+            System.out.println("is_above = " + (((Long) outputs.get("is_above").getValue()) == 1L));
+            System.out.println("verdict  = " + outputs.get("verdict").getValue());
         }
 
         // -------------------------------------------------------------------------
@@ -230,7 +230,7 @@ public class Python4jBasicsExample {
 
         try (PythonGIL gil = PythonGIL.lock()) {
             // This convenience method runs the code and returns every variable created
-            // by the script as a PythonObject map, without needing to declare outputs up front.
+            // by the script without needing to declare outputs up front.
             String code =
                 "alpha = 1.0\n" +
                 "beta  = 2.0\n" +
@@ -239,9 +239,8 @@ public class Python4jBasicsExample {
             PythonVariables result = PythonExecutioner.execAndReturnAllVariables(code);
             System.out.println("Variables returned by execAndReturnAllVariables:");
 
-            // PythonVariables.getVariables() gives the raw variable map.
-            for (String name : result.getVariables()) {
-                System.out.println("  " + name + " = " + result.getValue(name));
+            for (PythonVariable<?> var : result) {
+                System.out.println("  " + var.getName() + " = " + var.getValue());
             }
         }
 

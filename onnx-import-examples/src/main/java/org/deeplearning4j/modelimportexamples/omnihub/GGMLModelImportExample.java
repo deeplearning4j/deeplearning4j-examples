@@ -21,13 +21,18 @@ package org.deeplearning4j.modelimportexamples.omnihub;
 
 import org.nd4j.ggml.GGMLModelImport;
 import org.nd4j.ggml.GGMLModelExport;
-import org.nd4j.ggml.GGMLMetadata;
-import org.nd4j.ggml.ConversionOptions;
+import org.nd4j.ggml.export.ExportOptions;
+import org.nd4j.ggml.format.GGMLMetadata;
+import org.nd4j.ggml.convert.ConversionOptions;
+import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
+import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.factory.Nd4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.nio.file.Files;
 
 /**
  * Low-Level GGUF/GGML Model Import and Export Example.
@@ -66,15 +71,45 @@ public class GGMLModelImportExample {
         // =====================================================================
         log.info("=== Step 1: Format detection ===");
 
-        // For this example, we use a placeholder path.
-        // Replace with an actual GGUF model path to run.
-        String ggufPath = "path/to/model.gguf";
-        File ggufFile = new File(ggufPath);
+        // Use an explicit GGUF path if provided via CLI arg or -Dexample.gguf.path,
+        // otherwise export a compact SameDiff model to a temporary GGUF file so the
+        // full detect -> inspect -> import flow runs out of the box.
+        String ggufPath = args.length > 0
+                ? args[0]
+                : System.getProperty("example.gguf.path", "");
+        File ggufFile;
+        boolean tempFileCreated = false;
 
-        if (!ggufFile.exists()) {
-            log.info("No GGUF file found at {}. Showing API usage only.", ggufPath);
-            showAPIUsage();
-            return;
+        if (ggufPath.isEmpty()) {
+            ggufFile = Files.createTempFile("dl4j-ggml-example-", ".gguf").toFile();
+            ggufFile.deleteOnExit();
+
+            // Build a minimal 1-layer LLaMA-style SameDiff model so architecture detection
+            // and full export -> detect -> inspect -> import run with zero external downloads.
+            SameDiff demoModel = SameDiff.create();
+            demoModel.var("model.embed_tokens.weight", Nd4j.randn(DataType.FLOAT, 256, 32).muli(0.02f));
+            demoModel.var("model.layers.0.self_attn.q_proj.weight", Nd4j.randn(DataType.FLOAT, 32, 32).muli(0.02f));
+            demoModel.var("model.layers.0.self_attn.k_proj.weight", Nd4j.randn(DataType.FLOAT, 32, 32).muli(0.02f));
+            demoModel.var("model.layers.0.self_attn.v_proj.weight", Nd4j.randn(DataType.FLOAT, 32, 32).muli(0.02f));
+            demoModel.var("model.layers.0.self_attn.o_proj.weight", Nd4j.randn(DataType.FLOAT, 32, 32).muli(0.02f));
+            demoModel.var("model.layers.0.mlp.gate_proj.weight", Nd4j.randn(DataType.FLOAT, 32, 64).muli(0.02f));
+            demoModel.var("model.layers.0.mlp.up_proj.weight", Nd4j.randn(DataType.FLOAT, 32, 64).muli(0.02f));
+            demoModel.var("model.layers.0.mlp.down_proj.weight", Nd4j.randn(DataType.FLOAT, 64, 32).muli(0.02f));
+            demoModel.var("model.layers.0.input_layernorm.weight", Nd4j.ones(DataType.FLOAT, 32));
+            demoModel.var("model.layers.0.post_attention_layernorm.weight", Nd4j.ones(DataType.FLOAT, 32));
+            demoModel.var("model.norm.weight", Nd4j.ones(DataType.FLOAT, 32));
+            demoModel.var("lm_head.weight", Nd4j.randn(DataType.FLOAT, 32, 256).muli(0.02f));
+
+            GGMLModelExport.exportModel(demoModel, ggufFile, ExportOptions.f32());
+            ggufPath = ggufFile.getAbsolutePath();
+            log.info("Exported sample SameDiff model to temporary GGUF: {}", ggufPath);
+        } else {
+            ggufFile = new File(ggufPath);
+            if (!ggufFile.exists()) {
+                log.info("No GGUF file found at {}. Showing API usage only.", ggufPath);
+                showAPIUsage();
+                return;
+            }
         }
 
         // Detect whether the file is a valid GGUF/GGML file

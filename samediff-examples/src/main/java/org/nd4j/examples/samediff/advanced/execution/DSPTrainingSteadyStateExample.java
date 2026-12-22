@@ -19,6 +19,8 @@
 
 package org.nd4j.examples.samediff.advanced.execution;
 
+import org.eclipse.deeplearning4j.model.benchmark.BenchmarkConfig;
+import org.eclipse.deeplearning4j.model.benchmark.BenchmarkConfigApplier;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.TrainingConfig;
@@ -319,50 +321,52 @@ public class DSPTrainingSteadyStateExample {
         SDVariable ll = hh1.mmul(ww2).add(bb2);
         sdNoDsp.loss.softmaxCrossEntropy("loss", lb2, ll, null);
 
-        // DISABLE DSP — forces SLOT_BY_SLOT execution (no graph replay)
-        sdNoDsp.setDspAutoCompileEnabled(false);
-        sdNoDsp.setDspNativeAutoCompileEnabled(false);
-        sdNoDsp.setGraphExecutionMode(GraphExecutionMode.SLOT_BY_SLOT);
-
         sdNoDsp.setTrainingConfig(TrainingConfig.builder()
                 .updater(new Adam(1e-3))
                 .dataSetFeatureMapping("input")
                 .dataSetLabelMapping("label")
                 .build());
 
-        // Warm up both
+        // Warm up DSP graph under optimal preset
         DataSet warmupDs = new DataSet(Nd4j.randn(batchSize, inputSize),
                 Nd4j.randn(batchSize, outputSize));
         for (int i = 0; i < 5; i++) {
             sd.fit(warmupDs);
-            sdNoDsp.fit(warmupDs);
         }
 
-        // Benchmark
+        // Benchmark DSP vs SLOT_BY_SLOT baseline (applied via BenchmarkConfigApplier)
         int benchSteps = 20;
         DataSet benchDs = new DataSet(Nd4j.randn(batchSize, inputSize),
                 Nd4j.randn(batchSize, outputSize));
 
         long dspStart = System.nanoTime();
         for (int i = 0; i < benchSteps; i++) sd.fit(benchDs);
-        long dspMs = (System.nanoTime() - dspStart) / 1_000_000;
+        double dspMs = Math.max(1e-3, (System.nanoTime() - dspStart) / 1_000_000.0);
 
-        long noDspStart = System.nanoTime();
-        for (int i = 0; i < benchSteps; i++) sdNoDsp.fit(benchDs);
-        long noDspMs = (System.nanoTime() - noDspStart) / 1_000_000;
+        double noDspMs;
+        BenchmarkConfigApplier.apply(BenchmarkConfig.cpuSlotBySlot());
+        try {
+            for (int i = 0; i < 5; i++) {
+                sdNoDsp.fit(warmupDs);
+            }
+            long noDspStart = System.nanoTime();
+            for (int i = 0; i < benchSteps; i++) sdNoDsp.fit(benchDs);
+            noDspMs = Math.max(1e-3, (System.nanoTime() - noDspStart) / 1_000_000.0);
+        } finally {
+            BenchmarkConfigApplier.apply(
+                    BenchmarkConfig.create("AUTO").executionMode(GraphExecutionMode.AUTO));
+        }
 
         double dspSps = (benchSteps * batchSize * 1000.0) / dspMs;
         double noDspSps = (benchSteps * batchSize * 1000.0) / noDspMs;
 
-        log.info("  DSP training:     {} ms for {} steps ({} ms/step, {} samples/sec)",
-                dspMs, benchSteps, String.format("%.1f", (double) dspMs / benchSteps),
+        log.info("  DSP training:      {} ms for {} steps ({} ms/step, {} samples/sec)",
+                String.format("%.2f", dspMs), benchSteps, String.format("%.2f", dspMs / benchSteps),
                 String.format("%.0f", dspSps));
-        log.info("  Non-DSP training: {} ms for {} steps ({} ms/step, {} samples/sec)",
-                noDspMs, benchSteps, String.format("%.1f", (double) noDspMs / benchSteps),
+        log.info("  Baseline training: {} ms for {} steps ({} ms/step, {} samples/sec)",
+                String.format("%.2f", noDspMs), benchSteps, String.format("%.2f", noDspMs / benchSteps),
                 String.format("%.0f", noDspSps));
-        if (noDspMs > 0) {
-            log.info("  Speedup: {}x", String.format("%.2f", (double) noDspMs / dspMs));
-        }
+        log.info("  Speedup: {}x", String.format("%.2f", noDspMs / dspMs));
 
         // =====================================================================
         // Summary

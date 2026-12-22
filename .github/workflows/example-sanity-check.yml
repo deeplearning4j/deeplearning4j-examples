@@ -1,4 +1,8 @@
 on:
+  push:
+    branches: [ "1.0.0-rewrite" ]
+  pull_request:
+    branches: [ "1.0.0-rewrite" ]
   schedule:
     - cron: "0 */12 * * *"
   workflow_dispatch:
@@ -6,25 +10,31 @@ jobs:
   linux-x86_64:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Java 11
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '11'
           distribution: 'temurin'
-      - name: Build and test all modules
+      - name: Build and test all active 1.0.0-rewrite modules
         shell: bash
         env:
           DEBIAN_FRONTEND: noninteractive
-          GITHUB_TOKEN:  ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           mvn --version
-          for folder in $(ls); do
-             if  [ -d "$folder" ] && [ "$folder" != "mvn-project-template" ] && [ "$folder" != "android-examples" ] && [ "$folder" != "oreilly-book-dl4j-examples" ] && [ "$folder" != "python4j-examples" ]; then
-               cd "$folder"
-               if test -f "pom.xml"; then
-                  mvn clean test
-               fi
-               cd ..
-             fi
+          for folder in \
+            samediff-examples \
+            onnx-import-examples \
+            tensorflow-keras-import-examples \
+            nd4j-ndarray-examples \
+            dl4j-examples \
+            data-pipeline-examples \
+            graalvm-native-image-example; do
+            echo "=== Testing ${folder} ==="
+            (cd "${folder}" && mvn -B clean test)
           done
+          echo "=== Verifying mvn-project-template & python4j-examples compile ==="
+          (cd mvn-project-template && mvn -B compile)
+          (cd python4j-examples && mvn -B test-compile)

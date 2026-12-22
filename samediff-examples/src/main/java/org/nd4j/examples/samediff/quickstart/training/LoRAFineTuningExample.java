@@ -34,6 +34,7 @@ import org.nd4j.linalg.dataset.DataSet;
 import org.nd4j.linalg.dataset.adapter.SingletonDataSetIterator;
 import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
 import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.indexing.NDArrayIndex;
 import org.nd4j.linalg.learning.config.Adam;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -129,7 +130,7 @@ public class LoRAFineTuningExample {
         Map<String, INDArray> rawOut = sd.output(rawInputs, "output");
         log.info("  Base model output shape: {}", Arrays.toString(rawOut.get("output").shape()));
         log.info("  Base model output[0:3]: {}", rawOut.get("output").getRow(0).get(
-                org.nd4j.linalg.indexing.NDArrayIndex.interval(0, 3)));
+                NDArrayIndex.interval(0, 3)));
 
         // =====================================================================
         // 2. LoRA Basics — LoraConfig + PeftModel.fromPretrained()
@@ -320,7 +321,7 @@ public class LoRAFineTuningExample {
         log.info("  Builder model output shape: {}", Arrays.toString(builderOut.get("output").shape()));
         log.info("  Builder model output[0][0:3]: {}",
                 builderOut.get("output").getRow(0).get(
-                        org.nd4j.linalg.indexing.NDArrayIndex.interval(0, 3)));
+                        NDArrayIndex.interval(0, 3)));
 
         // =====================================================================
         // 8. LoRA Preset Factories

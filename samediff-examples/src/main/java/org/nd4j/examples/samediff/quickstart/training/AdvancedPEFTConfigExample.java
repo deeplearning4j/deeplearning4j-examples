@@ -19,11 +19,18 @@
 
 package org.nd4j.examples.samediff.quickstart.training;
 
+import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.config.*;
+import org.nd4j.autodiff.samediff.peft.PeftModel;
+import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.Collections;
 
 /**
  * Advanced PEFT (Parameter-Efficient Fine-Tuning) Configuration Examples.
@@ -51,18 +58,6 @@ import java.util.Arrays;
  * IA3            | ~0.01%          | Lowest  | Fair    | Few-shot, minimal
  * PrefixTuning   | ~0.1%           | Low     | Good    | Multi-task
  * PromptTuning   | ~0.01%          | Lowest  | Fair    | Simple adaptation
- * </pre>
- *
- * <h3>RL Alignment Methods:</h3>
- * <pre>
- * Method | Description
- * -------|-----------------------------------------------------------
- * GRPO   | Group Relative Policy Optimization (DeepSeek-style)
- * DPO    | Direct Preference Optimization (no reward model needed)
- * PPO    | Proximal Policy Optimization (classic RLHF)
- * KTO    | Kahneman-Tversky Optimization (unpaired preferences)
- * ORPO   | Odds Ratio Preference Optimization
- * SimPO  | Simple Preference Optimization
  * </pre>
  */
 public class AdvancedPEFTConfigExample {
@@ -222,6 +217,60 @@ public class AdvancedPEFTConfigExample {
                 .build();
         log.info("  SimPO: beta={}, gamma={}", simpoConfig.getBeta(), simpoConfig.getGamma());
 
+        // =====================================================================
+        // 7. Live Execution — Applying DoRA, AdaLoRA, and IA3 to a SameDiff Model
+        // =====================================================================
+        log.info("=== 7. Live PEFT Execution (DoRA, AdaLoRA, IA3) ===");
+        Nd4j.getRandom().setSeed(42);
+        INDArray sampleInput = Nd4j.randn(DataType.FLOAT, 2, 16);
+
+        DoraConfig liveDora = DoraConfig.builder()
+                .r(4)
+                .loraAlpha(8)
+                .loraDropout(0.0)
+                .targetModules(Arrays.asList("q_proj", "v_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        runPeftForward("DoRA", liveDora, sampleInput);
+
+        AdaLoraConfig liveAdaLora = AdaLoraConfig.builder()
+                .initRank(6)
+                .targetRank(2)
+                .loraAlpha(8)
+                .targetModules(Arrays.asList("q_proj", "v_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        runPeftForward("AdaLoRA", liveAdaLora, sampleInput);
+
+        IA3Config liveIa3 = IA3Config.builder()
+                .targetModules(Arrays.asList("q_proj", "v_proj"))
+                .feedforwardModules(Arrays.asList("v_proj"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        runPeftForward("IA3", liveIa3, sampleInput);
+
         log.info("**************** Advanced PEFT Config Example finished ********************");
+    }
+
+    private static SameDiff buildCompactModel() {
+        SameDiff sd = SameDiff.create();
+        SDVariable input = sd.placeHolder("input", DataType.FLOAT, -1, 16);
+        SDVariable qProj = sd.var("q_proj", Nd4j.randn(DataType.FLOAT, 16, 16).muli(0.05));
+        SDVariable vProj = sd.var("v_proj", Nd4j.randn(DataType.FLOAT, 16, 8).muli(0.05));
+        SDVariable hidden = sd.nn.relu(sd.mmul(input, qProj), 0.0);
+        SDVariable output = sd.mmul("output", hidden, vProj);
+        sd.setOutputs(output.name());
+        return sd;
+    }
+
+    private static void runPeftForward(String label, PeftConfig config, INDArray sampleInput) {
+        PeftModel peft = PeftModel.fromPretrained(buildCompactModel(), config);
+        INDArray out = peft.getModel().outputSingle(Collections.singletonMap("input", sampleInput), "output");
+        log.info("  {}: trainable={}/{} ({}%), output shape={}",
+                label,
+                peft.getTrainableParameterCount(),
+                peft.getTotalParameterCount(),
+                String.format("%.2f", peft.getTrainablePercentage()),
+                Arrays.toString(out.shape()));
     }
 }

@@ -24,10 +24,12 @@ import org.eclipse.deeplearning4j.audio.feature.AudioFeatureExtractor;
 import org.eclipse.deeplearning4j.audio.transform.AudioPreprocessor;
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.VariableType;
 import org.nd4j.autodiff.samediff.config.TtsFineTuneConfig;
 import org.nd4j.autodiff.samediff.config.TtsTrainingConfig;
 import org.nd4j.autodiff.samediff.config.LoraConfig;
 import org.nd4j.autodiff.samediff.config.PeftConfig;
+import org.nd4j.autodiff.samediff.config.TaskType;
 import org.nd4j.linalg.api.buffer.DataType;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.dataset.curation.audio.AudioDataProcessor;
@@ -36,6 +38,7 @@ import org.nd4j.linalg.factory.Nd4j;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -71,7 +74,7 @@ import java.util.List;
  *
  * Run with:
  *   cd samediff-examples
- *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.TtsTrainingPipelineExample"
+ *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.audio.TtsTrainingPipelineExample"
  */
 public class TtsTrainingPipelineExample {
 
@@ -333,112 +336,118 @@ public class TtsTrainingPipelineExample {
         System.out.println("  Total training examples prepared: " + trainingExamples.size());
 
         // ============================================================
-        // 6. BUILD SYNTHETIC TTS MODEL
+        // 6. BUILD RUNNABLE SYNTHETIC TTS MODEL
         // ============================================================
-        System.out.println("\n=== 6. Synthetic SameDiff Model for Pipeline Demonstration ===");
+        System.out.println("\n=== 6. Runnable Synthetic SameDiff TTS Model ===");
 
-        // This is a minimal SameDiff model that matches the structural expectations
-        // of a TTS model: 2D weight matrices that LoRA can target.
-        // A real TTS model (e.g. SoundStorm, VITS, YourTTS) would be imported from
-        // a checkpoint file using GGMLModelImport or KerasModelImport.
-        SameDiff model = SameDiff.create();
+        // Build a compact encoder-decoder SameDiff model matching TtsTrainingPipeline's
+        // input/label contract ("mel_spectrogram" and "target_mel" of shape [1, melBins, frames])
+        // with encoder weights ("encoder.*") that voiceCloning freezes and 2-D decoder weights
+        // that LoRA targets automatically.
+        TtsFineTuneConfig liveTtsConfig = TtsFineTuneConfig.builder()
+                .sampleRate(22050)
+                .fftSize(512)
+                .hopLength(128)
+                .winLength(512)
+                .numMelBins(40)
+                .fMin(0.0)
+                .fMax(8000.0)
+                .normalization(TtsFineTuneConfig.AudioNormalization.PEAK)
+                .freezeTextEncoder(true)
+                .build();
+        AudioDataProcessor liveProcessor = new AudioDataProcessor(liveTtsConfig);
+        INDArray probeMel = liveProcessor.process(Nd4j.randn(DataType.FLOAT, 1, 11025));
+        int liveMelBins = (int) (probeMel.rank() == 3 ? probeMel.size(1) : probeMel.size(0));
+        int liveFrames = (int) (probeMel.rank() == 3 ? probeMel.size(2) : probeMel.size(1));
 
-        int textEncoderDim = 256;
-        int decoderDim = 512;
-        int melDim = 80;
+        SameDiff fullModel = buildRunnableTtsModel(liveMelBins, liveFrames);
+        SameDiff loraModel = buildRunnableTtsModel(liveMelBins, liveFrames);
 
-        // Text encoder (frozen during voice cloning)
-        SDVariable textEmbedWeight = model.var("text_encoder.embedding.weight",
-                Nd4j.randn(DataType.FLOAT, 256, textEncoderDim).muli(0.02));
-        SDVariable textProjWeight = model.var("text_encoder.proj.weight",
-                Nd4j.randn(DataType.FLOAT, textEncoderDim, decoderDim).muli(0.02));
-
-        // Speaker embedding (trainable during voice cloning)
-        SDVariable speakerEmbWeight = model.var("speaker_embedding.weight",
-                Nd4j.randn(DataType.FLOAT, 256, decoderDim).muli(0.01));  // 256 speakers
-
-        // Decoder attention layers (LoRA targets — 2D weight matrices)
-        SDVariable decoderAttnQ = model.var("decoder.layer0.self_attn.q_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim, decoderDim).muli(0.02));
-        SDVariable decoderAttnK = model.var("decoder.layer0.self_attn.k_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim, decoderDim).muli(0.02));
-        SDVariable decoderAttnV = model.var("decoder.layer0.self_attn.v_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim, decoderDim).muli(0.02));
-        SDVariable decoderAttnO = model.var("decoder.layer0.self_attn.o_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim, decoderDim).muli(0.02));
-
-        // Decoder MLP layers
-        SDVariable decoderMlpGate = model.var("decoder.layer0.mlp.gate_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim, decoderDim * 2).muli(0.02));
-        SDVariable decoderMlpDown = model.var("decoder.layer0.mlp.down_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim * 2, decoderDim).muli(0.02));
-
-        // Mel output projection
-        SDVariable melProjWeight = model.var("mel_proj.weight",
-                Nd4j.randn(DataType.FLOAT, decoderDim, melDim).muli(0.02));
-
-        System.out.println("  Synthetic model variables:");
-        for (String name : model.variableNames()) {
-            long[] shape = model.getVariable(name).getArr().shape();
-            System.out.println("    " + name + "  shape=" + Arrays.toString(shape));
+        System.out.println("  Synthetic model variables (melBins=" + liveMelBins + ", frames=" + liveFrames + "):");
+        for (String name : fullModel.variableNames()) {
+            INDArray arr = fullModel.getVariable(name).getArr();
+            System.out.println("    " + name + "  shape=" + (arr != null ? Arrays.toString(arr.shape()) : "graph-node"));
         }
-        System.out.println("  Total variables: " + model.variableNames().size());
+        System.out.println("  Total variables: " + fullModel.variableNames().size());
 
         // ============================================================
-        // 7. TTS TRAINING PIPELINE
+        // 7. TTS TRAINING PIPELINE — LIVE TRAINING & MERGE
         // ============================================================
-        System.out.println("\n=== 7. TtsTrainingPipeline ===");
+        System.out.println("\n=== 7. TtsTrainingPipeline (Live Training & LoRA Merge) ===");
 
-        // Create the pipeline with the base model, audio config, and training config.
-        // When trainingConfig contains a PeftConfig (e.g., LoraConfig), the pipeline
-        // wraps the model with PEFT adapters automatically.
+        TtsTrainingConfig liveFullTrainConfig = TtsTrainingConfig.builder()
+                .learningRate(1e-3)
+                .minLearningRate(1e-4)
+                .warmupSteps(1)
+                .numEpochs(2)
+                .batchSize(1)
+                .gradientAccumulationSteps(1)
+                .computeDataType(DataType.FLOAT)
+                .weightDecay(0.0)
+                .build();
+
         TtsTrainingPipeline pipelineNoPeft = TtsTrainingPipeline.create(
-                model, ttsConfig, basicTrainingConfig);
+                fullModel, liveTtsConfig, liveFullTrainConfig);
 
-        System.out.println("  Pipeline (no PEFT):");
+        System.out.println("  Pipeline (no PEFT, frozen encoder):");
         System.out.println("    getModel():          " + (pipelineNoPeft.getModel() != null ? "SameDiff[ok]" : "null"));
-        System.out.println("    getTtsConfig():      " + (pipelineNoPeft.getTtsConfig() != null ? "TtsFineTuneConfig[ok]" : "null"));
-        System.out.println("    getTrainingConfig(): " + (pipelineNoPeft.getTrainingConfig() != null ? "TtsTrainingConfig[ok]" : "null"));
-        // getPeftModel() returns null when no PeftConfig was provided
         System.out.println("    getPeftModel():      " + pipelineNoPeft.getPeftModel()
-                + "  (null — no PEFT configured)");
+                + "  (null — full decoder fine-tune)");
+        System.out.println("    encoder.weight type: "
+                + pipelineNoPeft.getModel().getVariable("encoder.weight").getVariableType()
+                + "  (expected: " + VariableType.CONSTANT + ")");
 
-        // Pipeline with LoRA: the pipeline wraps the model with low-rank adapters.
-        // getPeftModel() returns the PEFT-wrapped SameDiff model (non-null).
+        // Prepare uniform-length 0.5-second synthetic clips matching liveFrames
+        List<TtsTrainingExample> liveExamples = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            liveExamples.add(TtsTrainingExample.builder()
+                    .audioWaveform(Nd4j.randn(DataType.FLOAT, 1, 11025))
+                    .text("Synthetic voice training sample " + i)
+                    .sampleRate(22050)
+                    .build());
+        }
+
+        // Pipeline with LoRA adapters on decoder 2-D weights
+        LoraConfig liveLora = LoraConfig.builder()
+                .r(4)
+                .loraAlpha(8)
+                .loraDropout(0.0)
+                .taskType(TaskType.SEQ_2_SEQ_LM)
+                .build();
+
+        TtsTrainingConfig liveLoraTrainConfig = TtsTrainingConfig.builder()
+                .learningRate(1e-3)
+                .minLearningRate(1e-4)
+                .warmupSteps(1)
+                .numEpochs(2)
+                .batchSize(1)
+                .gradientAccumulationSteps(1)
+                .computeDataType(DataType.FLOAT)
+                .weightDecay(0.0)
+                .peftConfig(liveLora)
+                .build();
+
         TtsTrainingPipeline pipelineLora = TtsTrainingPipeline.create(
-                model, ttsConfig, loraTrainingConfig);
+                loraModel, liveTtsConfig, liveLoraTrainConfig);
 
         System.out.println("  Pipeline (with LoRA):");
         System.out.println("    getPeftModel():      " + (pipelineLora.getPeftModel() != null
-                ? "SameDiff[LoRA-wrapped]" : "null")
-                + "  (non-null — LoRA adapters attached)");
+                ? "PeftModel[LoRA-wrapped]" : "null"));
+        System.out.println("    trainable params:    " + pipelineLora.getPeftModel().getTrainableParameterCount()
+                + " / " + pipelineLora.getPeftModel().getTotalParameterCount());
 
-        // ---- Training method signatures (not called — requires a real model) ----
-        // The following block shows how training would be invoked on a real model.
-        // Calling these on a synthetic placeholder will throw an exception.
-        System.out.println("  Training method signatures (not executed on synthetic model):");
+        System.out.println("  Running pipelineLora.train(liveExamples) for " + liveLoraTrainConfig.getNumEpochs() + " epochs...");
+        pipelineLora.train(liveExamples);
 
-        System.out.println("    // Train on a List<TtsTrainingExample>:");
-        System.out.println("    //   pipeline.train(List<TtsTrainingExample> examples)");
-        System.out.println("    //   -> Processes waveforms, computes mel-spectrograms,");
-        System.out.println("    //      runs forward pass, computes loss, updates weights.");
-
-        System.out.println("    // Train on a MultiDataSetIterator (pre-batched):");
-        System.out.println("    //   pipeline.train(MultiDataSetIterator iterator, int totalSteps)");
-        System.out.println("    //   -> Iterates for totalSteps gradient updates.");
-
-        System.out.println("    // Merge LoRA weights and export final model:");
-        System.out.println("    //   SameDiff merged = pipeline.mergeAndExport()");
-        System.out.println("    //   -> Fuses LoRA A*B deltas into base weights,");
-        System.out.println("    //      returns a standard SameDiff model (no LoRA overhead).");
-
-        // mergeAndExport() is safe to call even without training — it merges whatever
-        // adapter weights are currently set (random if untrained).
-        System.out.println("  Calling mergeAndExport() on untrained pipeline (safe):");
+        System.out.println("  Merging LoRA adapters via pipelineLora.mergeAndExport()...");
         SameDiff mergedModel = pipelineLora.mergeAndExport();
-        System.out.println("    mergeAndExport() returned: "
-                + (mergedModel != null ? "SameDiff[merged]" : "null"));
-        System.out.println("    Merged model variables: " + mergedModel.variableNames().size());
+        INDArray testMel = probeMel.rank() == 2
+                ? probeMel.reshape(1, liveMelBins, liveFrames)
+                : probeMel;
+        INDArray reconstructed = mergedModel.outputSingle(
+                Collections.singletonMap("mel_spectrogram", testMel), "reconstructed_mel");
+        System.out.println("    Merged model variables:      " + mergedModel.variableNames().size());
+        System.out.println("    Reconstructed mel shape:     " + Arrays.toString(reconstructed.shape()));
 
         // ============================================================
         // 8. AUDIO FEATURE EXTRACTOR
@@ -491,5 +500,28 @@ public class TtsTrainingPipelineExample {
         System.out.println("  3. Prepare TtsTrainingExample instances from your voice dataset");
         System.out.println("  4. Call pipeline.train(trainingExamples) or pipeline.train(iterator, steps)");
         System.out.println("  5. Call pipeline.mergeAndExport() to obtain the final merged model");
+    }
+
+    /**
+     * Build a compact encoder-decoder SameDiff TTS model matching {@link TtsTrainingPipeline}'s
+     * mel spectrogram input/label names ({@code mel_spectrogram}, {@code target_mel}) and MSE loss.
+     */
+    private static SameDiff buildRunnableTtsModel(int melBins, int frames) {
+        SameDiff sd = SameDiff.create();
+        SDVariable encoderW = sd.var("encoder.weight",
+                Nd4j.randn(DataType.FLOAT, melBins, melBins).muli(0.02));
+        SDVariable decoderW = sd.var("decoder.weight",
+                Nd4j.randn(DataType.FLOAT, melBins, melBins).muli(0.02));
+
+        SDVariable melInput = sd.placeHolder("mel_spectrogram", DataType.FLOAT, 1, melBins, frames);
+        SDVariable target = sd.placeHolder("target_mel", DataType.FLOAT, 1, melBins, frames);
+
+        SDVariable flat = melInput.reshape(melBins, frames);
+        SDVariable encOut = sd.mmul(encoderW, flat);
+        SDVariable decOut = sd.mmul(decoderW, encOut);
+        SDVariable recon = decOut.reshape(1, melBins, frames).rename("reconstructed_mel");
+
+        sd.loss.meanSquaredError("loss", target, recon, null);
+        return sd;
     }
 }

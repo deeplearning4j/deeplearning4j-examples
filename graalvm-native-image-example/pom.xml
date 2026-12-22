@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~
+  ~ This program and the accompanying materials are made available under the
+  ~  terms of the Apache License, Version 2.0 which is available at
+  ~  https://www.apache.org/licenses/LICENSE-2.0.
+  ~
+  ~   See the NOTICE file distributed with this work for additional
+  ~   information regarding copyright ownership.
+  ~  Unless required by applicable law or agreed to in writing, software
+  ~  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  ~  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  ~  License for the specific language governing permissions and limitations
+  ~  under the License.
+  ~
+  ~  SPDX-License-Identifier: Apache-2.0
+  ~
+  ~
+  -->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.eclipse.deeplearning4j</groupId>
+    <artifactId>graalvm-native-image-example</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>GraalVM Native Image + ND4J Example</name>
+    <description>Demonstrates running ND4J and SameDiff compiled to a GraalVM native executable</description>
+
+    <properties>
+        <dl4j-master.version>1.0.0-SNAPSHOT</dl4j-master.version>
+        <nd4j.backend>nd4j-native</nd4j.backend>
+        <mainClass>org.nd4j.examples.graalvm.NativeImageInferenceExample</mainClass>
+        <java.version>11</java.version>
+        <maven-compiler-plugin.version>3.8.1</maven-compiler-plugin.version>
+        <logback.version>1.5.18</logback.version>
+        <junit.version>5.10.2</junit.version>
+        <maven-surefire-plugin.version>3.0.0-M5</maven-surefire-plugin.version>
+        <exec-maven-plugin.version>3.1.0</exec-maven-plugin.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>sonatype-nexus-snapshots</id>
+            <name>Sonatype Nexus Snapshots</name>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+            <releases>
+                <enabled>false</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+                <updatePolicy>daily</updatePolicy>
+            </snapshots>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!--
+          ND4J API: core interfaces, SameDiff, NDArray ops.
+          native-image.properties in this jar defers Nd4j, NativeOpsHolder,
+          DifferentialFunctionClassHolder, and all javacpp Raw indexers to
+          runtime init (see ADR 0099).
+        -->
+        <dependency>
+            <groupId>org.eclipse.deeplearning4j</groupId>
+            <artifactId>nd4j-api</artifactId>
+            <version>${dl4j-master.version}</version>
+        </dependency>
+
+        <!--
+          nd4j-native: CPU backend with the JNI bindings to libnd4jcpu.
+          native-image.properties in this jar adds -H:+JNI, defers Loader,
+          Pointer, Nd4jCpu, NativeOpExecutioner to runtime init, and bundles
+          .so/.dll/.dylib resources for all supported platforms.
+        -->
+        <dependency>
+            <groupId>org.eclipse.deeplearning4j</groupId>
+            <artifactId>${nd4j.backend}</artifactId>
+            <version>${dl4j-master.version}</version>
+        </dependency>
+
+        <!--
+          nd4j-native with the platform-specific native classifier (linux-x86_64, etc.).
+          Provides the actual .so/.dylib/.dll library that JavaCPP extracts and loads at runtime,
+          alongside javacpp and openblas native binaries.
+        -->
+        <dependency>
+            <groupId>org.eclipse.deeplearning4j</groupId>
+            <artifactId>${nd4j.backend}</artifactId>
+            <version>${dl4j-master.version}</version>
+            <classifier>${javacpp.platform}</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>javacpp</artifactId>
+            <version>1.5.13</version>
+            <classifier>${javacpp.platform}</classifier>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>openblas</artifactId>
+            <version>0.3.31-1.5.13</version>
+            <classifier>${javacpp.platform}</classifier>
+        </dependency>
+
+        <!--
+          nd4j-common: contributes native-image.properties that defers
+          ND4JClassLoading (captures the context classloader in its static
+          initializer — must not be baked in at build time).
+        -->
+        <dependency>
+            <groupId>org.eclipse.deeplearning4j</groupId>
+            <artifactId>nd4j-common</artifactId>
+            <version>${dl4j-master.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>${logback.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.maven.surefire</groupId>
+                        <artifactId>surefire-junit-platform</artifactId>
+                        <version>${maven-surefire-plugin.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven-compiler-plugin.version}</version>
+                <configuration>
+                    <release>${java.version}</release>
+                </configuration>
+            </plugin>
+
+            <!-- Run via: mvn -nsu compile exec:java -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+                <configuration>
+                    <mainClass>${mainClass}</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <!--
+      Native profile: activated with mvn -nsu -Pnative package
+      Requires GraalVM JDK 17+ with native-image tool.
+      The buildArgs below consolidate all initialize-at-run-time entries
+      sourced from the framework native-image.properties files (ADR 0099):
+        nd4j-api:    NativeOpsHolder, DifferentialFunctionClassHolder, Nd4j,
+                     all javacpp Raw indexers, UnsafeRaw
+        nd4j-common: ND4JClassLoading
+        nd4j-native: Nd4jCpu, Loader, Pointer, NativeOpExecutioner
+        resources:   DL4JClassLoading
+    -->
+    <profiles>
+        <profile>
+            <id>javacpp-platform-default</id>
+            <activation>
+                <property>
+                    <name>!javacpp.platform</name>
+                </property>
+            </activation>
+            <properties>
+                <javacpp.platform>${os.name}-${os.arch}</javacpp.platform>
+            </properties>
+        </profile>
+        <profile>
+            <id>linux</id>
+            <activation>
+                <os><name>linux</name></os>
+            </activation>
+            <properties>
+                <os.name>linux</os.name>
+            </properties>
+        </profile>
+        <profile>
+            <id>macosx</id>
+            <activation>
+                <os><name>mac os x</name></os>
+            </activation>
+            <properties>
+                <os.name>macosx</os.name>
+            </properties>
+        </profile>
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os><family>windows</family></os>
+            </activation>
+            <properties>
+                <os.name>windows</os.name>
+            </properties>
+        </profile>
+        <profile>
+            <id>aarch64</id>
+            <activation>
+                <os><arch>aarch64</arch></os>
+            </activation>
+            <properties>
+                <os.arch>arm64</os.arch>
+            </properties>
+        </profile>
+        <profile>
+            <id>amd64</id>
+            <activation>
+                <os><arch>amd64</arch></os>
+            </activation>
+            <properties>
+                <os.arch>x86_64</os.arch>
+            </properties>
+        </profile>
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <version>0.9.28</version>
+                        <extensions>true</extensions>
+                        <executions>
+                            <execution>
+                                <id>build-native</id>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                                <phase>package</phase>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <imageName>nd4j-native-inference</imageName>
+                            <mainClass>${mainClass}</mainClass>
+                            <buildArgs>
+                                <!-- Runtime-init classes from nd4j-api/native-image.properties -->
+                                <buildArg>--initialize-at-run-time=org.nd4j.nativeblas.NativeOpsHolder</buildArg>
+                                <buildArg>--initialize-at-run-time=org.nd4j.imports.converters.DifferentialFunctionClassHolder</buildArg>
+                                <buildArg>--initialize-at-run-time=org.nd4j.linalg.factory.Nd4j</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.Raw</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.FloatRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.HalfRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.IntRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.ShortRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.CharRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.BooleanRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.DoubleRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.UByteRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.ULongRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.UShortRawIndexer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.indexer.UnsafeRaw</buildArg>
+                                <!-- Runtime-init classes from nd4j-common/native-image.properties -->
+                                <buildArg>--initialize-at-run-time=org.nd4j.common.config.ND4JClassLoading</buildArg>
+                                <!-- Runtime-init classes from nd4j-native/native-image.properties -->
+                                <buildArg>--initialize-at-run-time=org.nd4j.linalg.cpu.nativecpu.bindings.Nd4jCpu</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.Loader</buildArg>
+                                <buildArg>--initialize-at-run-time=org.bytedeco.javacpp.Pointer</buildArg>
+                                <buildArg>--initialize-at-run-time=org.nd4j.linalg.cpu.nativecpu.ops.NativeOpExecutioner</buildArg>
+                                <!-- Runtime-init classes from resources/native-image.properties -->
+                                <buildArg>--initialize-at-run-time=org.deeplearning4j.config.DL4JClassLoading</buildArg>
+                                <!-- JNI support — required for JavaCPP -->
+                                <buildArg>-H:+JNI</buildArg>
+                                <!-- Bundle native libraries for the current platform -->
+                                <buildArg>-H:IncludeResources=.*\.so$</buildArg>
+                                <buildArg>-H:IncludeResources=.*\.dll$</buildArg>
+                                <buildArg>-H:IncludeResources=.*\.dylib$</buildArg>
+                                <buildArg>-H:IncludeResources=org/nd4j/.*</buildArg>
+                                <buildArg>-H:IncludeResources=linux-x86_64/.*</buildArg>
+                                <buildArg>-H:IncludeResources=linux-arm64/.*</buildArg>
+                                <buildArg>-H:IncludeResources=windows-x86_64/.*</buildArg>
+                                <buildArg>-H:IncludeResources=macosx-x86_64/.*</buildArg>
+                                <buildArg>-H:IncludeResources=macosx-arm64/.*</buildArg>
+                                <!-- Diagnostics -->
+                                <buildArg>-H:+ReportExceptionStackTraces</buildArg>
+                                <!-- Enable all charsets (needed for I/O paths in ND4J) -->
+                                <buildArg>-H:+AddAllCharsets</buildArg>
+                                <!-- Enable HTTP/HTTPS/file URL protocols (used by ServiceLoader) -->
+                                <buildArg>--enable-url-protocols=http,https,file</buildArg>
+                                <!-- Abort on build errors — do not produce a fallback JVM wrapper -->
+                                <buildArg>--no-fallback</buildArg>
+                                <!-- Trace class init to diagnose any remaining static-init issues -->
+                                <buildArg>--trace-class-initialization=org.nd4j.linalg.cpu.nativecpu.bindings.Nd4jCpu</buildArg>
+                            </buildArgs>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

@@ -5,8 +5,10 @@
   Browser demo for the SDX runtime on WebAssembly. Serve this directory
   (e.g. `npx serve .`) after building sdx_runtime_wasm.{js,wasm} with
   ./build-wasm.sh and `npm run build` (which compiles src/ into dist/).
-  The page fetches ../..//models/mlp.sdz, writes it into MEMFS, and runs the
-  same canonical walkthrough as the Node entry point, logging each step.
+  The page fetches ../../models/mlp.sdz (extract it from the main repo's
+  sdx-runtime-examples-fixture JAR into sdx-runtime-examples/models/mlp.sdz),
+  writes it into MEMFS, and runs the same canonical walkthrough as the Node entry point,
+  logging each step.
 -->
 <html lang="en">
 <head>

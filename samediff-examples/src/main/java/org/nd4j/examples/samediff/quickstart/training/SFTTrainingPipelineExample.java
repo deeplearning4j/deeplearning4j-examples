@@ -44,6 +44,7 @@ import org.nd4j.linalg.dataset.curation.mixing.WeightedDataMixer;
 import org.nd4j.linalg.dataset.curation.splitting.SplitResult;
 import org.nd4j.linalg.dataset.curation.splitting.StratifiedSplitter;
 import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.learning.config.Adam;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -571,7 +572,7 @@ public class SFTTrainingPipelineExample {
         // Map DataSet features -> "input_ids" and labels -> "labels" to match
         // the placeholder names used by buildBaseLanguageModel().
         TrainingConfig dspTrainingConfig = TrainingConfig.builder()
-                .updater(new org.nd4j.linalg.learning.config.Adam(2e-5))
+                .updater(new Adam(2e-5))
                 .dataSetFeatureMapping("input_ids")
                 .dataSetLabelMapping("labels")
                 .build();

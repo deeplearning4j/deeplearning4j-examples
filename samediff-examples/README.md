@@ -41,6 +41,14 @@ Mini-batch GraphSAGE for large graphs -- `GraphSampler` multi-hop neighbour samp
 Forward gallery of the `sd.gnn()` conv layers -- GCN, GATv2, GraphSAGE, GIN, ChebConv, PNA, GCNII (the namespace also includes APPNP, JKNet, RGCN, HAN, NNConv, temporal GCN, PairNorm/GraphNorm)
 * [Ex6_KnowledgeGraphCompletion.java](./src/main/java/org/nd4j/examples/samediff/gnn/Ex6_KnowledgeGraphCompletion.java)
 Knowledge-graph link prediction -- `sd.kge().distMult` embeddings trained with `KgeTripleSampler` negative sampling + margin loss, evaluated with `KgeEvaluation` MRR / Hits@K (the `sd.kge()` namespace also provides TransE, TransH, ComplEx, RotatE and time-aware TransET; `sd.gnn()` adds the relational/heterogeneous encoders compGcnConv, rgatConvHead and hgtConvHead for knowledge graphs)
+* [Ex7_GraphAnalytics.java](./src/main/java/org/nd4j/examples/samediff/gnn/Ex7_GraphAnalytics.java)
+Classic graph analytics with `sd.graph()` -- personalized PageRank, label propagation, Correct & Smooth post-processing (fixes all four planted prediction mistakes), six topological link-prediction heuristics (Adamic-Adar, common neighbours, Jaccard, Katz, preferential attachment, resource allocation) evaluated against held-out edges, plus clustering coefficient and SimRank
+* [Ex8_GraphConstruction.java](./src/main/java/org/nd4j/examples/samediff/gnn/Ex8_GraphConstruction.java)
+Building a graph when you only have tabular data -- `sd.graph().cosineSimilarity` / `gaussianSimilarity` / `correlationMatrix` similarity, `knnGraph` sparsification, `sd.sparse().denseToCsr` conversion, then a GCN trained on the constructed graph beating a no-graph baseline
+* [Ex9_SelfSupervisedGnn.java](./src/main/java/org/nd4j/examples/samediff/gnn/Ex9_SelfSupervisedGnn.java)
+Self-supervised graph representation learning without labels -- GRACE contrastive pretraining (`sd.graph().graceLoss`) over two augmented views, then a frozen-encoder linear probe beating the same probe on raw features (DGI `dgiLoss` and BGRL `bgrlLoss` follow the same recipe)
+* [Ex10_KgeScorerComparison.java](./src/main/java/org/nd4j/examples/samediff/gnn/Ex10_KgeScorerComparison.java)
+Knowledge-graph embedding scorers compared on one KG -- TransE, RotatE, ComplEx and TuckER trained with the same `KgeTripleSampler` negatives + margin loss, ranked side-by-side with `KgeEvaluation` MRR / Hits@K (shows the re/im embedding splits and core-tensor shapes each scorer needs)
 
 ### LLM / Text Generation (NEW)
 * [QwenTextGenerationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/llm/QwenTextGenerationExample.java)
@@ -53,6 +61,8 @@ GraphOptimizer on a REAL imported Qwen3.5-0.8B: op histograms before/after, fusi
 What quantization actually costs, measured: Qwen3.5-0.8B at Q4_K_M vs Q8_0 scored on identical WikiText-2 sliding windows — perplexity / bits-per-byte / file size / import time / sample generation side by side, with sequential full-teardown between levels
 * [AbliterationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/llm/AbliterationExample.java)
 Activation ablation / "abliteration" (Arditi et al. NeurIPS 2024) — training-free residual-stream model editing: RefusalDirectionFinder (diff-in-means / PCA / projected), WeightOrthogonalizer (W' = W - alpha·(W@d)dᵀ), and the end-to-end AbliterationWorkflow. Self-contained: a synthetic model + activations separated along a planted direction, so recovery (|cos|≈1) and orthogonalization are verified in milliseconds with no download; the real-model workflow shape is shown as a reference block
+* [StructuredExtractionExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/llm/StructuredExtractionExample.java)
+Structured information extraction with a small specialized model -- LFM2-350M-Extract (hybrid conv/attention GGUF) turns free text into entity/attribute JSON via greedy decoding: ChatML extraction prompt, lenient JSON post-processing, and the case for a purpose-built 350M extractor over prompting a general model
 
 ### Vision-Language Models (NEW)
 * [SmolDoclingVLMExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/SmolDoclingVLMExample.java)
@@ -61,10 +71,14 @@ SmolDocling 256M VLM for document understanding -- OCR, table extraction, markdo
 End-to-end document conversion: multi-page PDF (bring your own via `-Dexample.pdf.path`, or an auto-generated report) rendered with PDFBox, tiled through the VisionEncoder, decoded page-by-page with ONE reusable GenerationPipeline, parsed from DocTags into a document tree and written out as Markdown -- with per-page throughput and DSP plan-lifecycle reporting
 * [VideoVLMExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VideoVLMExample.java)
 Video VLM preprocessing pipeline -- frame extraction, temporal sampling, video-to-text
+* [VlmTrainingAndEvalExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmTrainingAndEvalExample.java)
+VLM fine-tuning and evaluation -- `ImageTiler` high-resolution document tiling, `VlmFineTuneConfig` / `VlmTrainingPipeline` (frozen vision encoder + decoder LoRA + merge), and DocVQA (ANLS), ChartQA (RelaxedAccuracy), TextVQA, and POPE benchmarks
 
 ### Audio (NEW)
 * [WhisperSpeechToTextExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/WhisperSpeechToTextExample.java)
 OpenAI Whisper speech-to-text: model download, transcription, mel spectrogram extraction, audio preprocessing, tokenizer inspection
+* [TtsSpeechSynthesisExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsSpeechSynthesisExample.java)
+Kokoro and Piper neural TTS inference -- `PronunciationReplacer` (spoken forms & IPA overrides), voice style blending, streaming synthesis, WAV export, and `AudioResampler`
 * [TtsTrainingPipelineExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsTrainingPipelineExample.java)
 Text-to-speech training pipeline with SameDiff and the DL4J audio processing stack
 
@@ -75,6 +89,12 @@ The complete ingestion-to-output arc on a real model: the LLMModel×QuantType do
 AutoModel.fromPretrained() for GGUF/SafeTensors/ONNX/SDZ model loading, LoadConfig, OmniHub integration
 * [TokenizerExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/TokenizerExample.java)
 HuggingFaceTokenizer: encode/decode, batch encoding, vocab operations, chat template formatting
+* [SentenceEmbeddingsExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/SentenceEmbeddingsExample.java)
+Text embeddings + semantic search -- BGE-small-en-v1.5 imported from ONNX (cached as SDZ), CLS-pooled and L2-normalised sentence vectors, batched encoding, cosine top-k retrieval over a small corpus: the retrieval half of RAG (pair with QwenTextGenerationExample for the generation half)
+* [MultiModelPipelineExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/MultiModelPipelineExample.java)
+Multi-model orchestration & entity resolution -- `ModelType` built-in roles/parsers, `PipelineStage` / `MultiModelPipelineConfig` chaining, and cross-document `EntityStore` resolution (person, organization, and location strategies)
+* [DiffusionGenerationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/DiffusionGenerationExample.java)
+Diffusion & flow-matching media generation -- `NoiseSchedulerFactory` (DDIM, EulerDiscrete, FlowMatchEuler), `SameDiffImageGenerator` (PNG via `ImageFileWriter`), and `SameDiffVideoGenerator` (MJPEG `.avi` via `VideoFileWriter`)
 
 ### SameDiff Operations (NEW)
 * [SameDiffOpsExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/operations/SameDiffOpsExample.java)
@@ -99,10 +119,22 @@ Mixture of Experts (MoE) and Mamba-2 State Space Model (SSM) ops
 `sd.audio()` namespace -- STFT, mel spectrogram, MFCC extraction
 * [SignalMathBitwiseOpsExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/operations/SignalMathBitwiseOpsExample.java)
 Signal processing, math, bitwise, and random operations
+* [SparseOpsExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/operations/SparseOpsExample.java)
+`sd.sparse()` / `Nd4j.sparse()` namespace -- CSR/COO/CSC/BSR formats and conversions, SpMV/SpMM/SpGEMM/sparse add, the SDDMM + csrRowSoftmax + SpMM sparse-attention chain, spdiags-built normalized graph Laplacians, MPNN edge gather/aggregate, and gradients flowing through sparse ops end-to-end
 
 ### Training & Fine-Tuning (NEW)
+See [POST_TRAINING.md](./POST_TRAINING.md) for a guide to choosing between SFT, DPO, ORPO, SimPO, KTO, PPO, and GRPO.
+
 * [LLMInstructionFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/LLMInstructionFineTuningExample.java)
 Real-pipeline SFT + LoRA: the actual Qwen3.5 BPE tokenizer and ChatML template, EXACT token-level response masking, a compact LLaMA-style decoder built from the production fused ops, full fine-tune via TrainingConfig/fit, LoRA adapters via PeftModel (frozen-base verification, adapter toggling, merge-and-unload, save), the SFTTrainingPipeline orchestration API, held-out perplexity before/after, and GGUF export
+* [HuggingFaceGgufFullFineTuneExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufFullFineTuneExample.java)
+HuggingFace download -> GGUF inspect/import -> SameDiff generated-output read, followed by a compact full fine-tune probe that prints loss and probability outputs before and after fitting
+* [HuggingFaceGgufLoRAFineTuneExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufLoRAFineTuneExample.java)
+LoRA PEFT version of the HF GGUF ingestion flow: downloads/imports/reads a real GGUF model output, trains adapter matrices on a tokenizer-derived SameDiff probe, then prints before/after and merged-adapter decoded generated text
+* [HuggingFaceGgufQLoRAFineTuneExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufQLoRAFineTuneExample.java)
+QLoRA PEFT version with 4-bit NF4/double-quant configuration, trainable parameter accounting, before/after output reads, decoded generated text, and merged-adapter verification
+* [HuggingFaceGgufDistillationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufDistillationExample.java)
+HuggingFace GGUF teacher-to-student distillation with tokenizer-derived inputs, offline teacher-logit caching, temperature-scaled DistillationKLLoss training, and before/after teacher-student agreement
 * [QwenToStudentDistillationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/QwenToStudentDistillationExample.java)
 Knowledge distillation from a REAL teacher: Qwen3.5-0.8B imported from GGUF teaches a 26x-smaller student on WikiText-2 -- offline FP16 teacher-logit caching, the full Hinton loss (temperature-scaled KL + masked CE) built into the student graph and trained with fit(), teacher-student top-1 agreement, PerplexityEvaluator reference metrics, and side-by-side generations (teacher through a real GenerationPipeline)
 * [SFTLoRATrainingConfigExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/SFTLoRATrainingConfigExample.java)
@@ -160,11 +192,21 @@ They describe what differs on CUDA/GPU where relevant.
   Executes a real graph to show dynamic shape caching across batch sizes.
 
 * [DSPBackendsAndKernelSelectionExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPBackendsAndKernelSelectionExample.java)
-  Lists all 19 `GraphExecutionMode` enum values with native codes and flags.
+  Lists all 21 `GraphExecutionMode` enum values with native codes and flags.
   Demonstrates `KernelSelectionConfig` (strategy, engine priority, auto-tune, env config),
   `ExecutionPhase` and `PlanPhase` lifecycle enums, all three GPU JIT pipelines
   (Triton / NVRTC / PTX), CPU backends (oneDNN, ACL, MLX, OpenVINO), and all 24
   `GraphOptimizer` passes.
+
+* [DSPModesAndCachingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPModesAndCachingExample.java)
+  Side-by-side live DSP mode benchmark and numerical accuracy matrix across applicable
+  `GraphExecutionMode`s (`SLOT_BY_SLOT`, `AUTO`, `PORTABLE_REPLAY`, `EMULATED_REPLAY`,
+  `ONEDNN`, `OPENVINO`, `TRITON`, `CUDA_GRAPHS`, `PTX_JIT`, `NVRTC_JIT`, `VULKAN`,
+  `METAL`, `LEVEL_ZERO`, `SHAPE_INFERENCE_ONLY`) and `DspCompilationMode` profiles
+  (`REDUCE_OVERHEAD`, `SPLIT_STITCH`, `MAX_AUTOTUNE`), plus an end-to-end runnable
+  walkthrough of `DspPlanDiskCache` (cold compile → warm hit → `forceRecompile` →
+  `invalidate`), in-memory shape-keyed plan caching, native replay cache telemetry,
+  and unified `DiskCaches` reporting/stale-entry purging.
 
 * [DSPDiagnosticsAndDebuggingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPDiagnosticsAndDebuggingExample.java)
   Shows `DspDiagnostics` (18 category bitmask flags, 3 detail levels, JSON report),
@@ -205,11 +247,21 @@ Complete API reference for GenerationPipeline, SamplingConfig, KV cache, streami
 * [GenerationSessionContinuationExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/GenerationSessionContinuationExample.java)
 Resumable decoding with GenerationSession on a real Qwen3.5-0.8B GGUF: generate in chunks, continue from the retained KV cache with no re-prefill, verify the greedy chunked==one-shot invariant, and run-to-completion in steps (the streaming/chat-server pattern, with cooperative cancel)
 * [DraftModelSpeculativeDecodingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/DraftModelSpeculativeDecodingExample.java)
-Draft-model speculative decoding harness on real models: SmolLM2-135M draft configured against the SmolLM2-1.7B target (shared vocabulary — the platform benchmark's own pairing), baseline-vs-speculative comparison with acceptance-rate metrics and a lossless-verification equivalence oracle. NOTE: the pipeline does not yet wire speculation into its decode loops (it warns at create() and this example reports the zero metrics honestly) — this is the ready-made validation harness for when that lands
+Draft-model speculative decoding harness on real models: SmolLM2-135M draft configured against the SmolLM2-1.7B target (shared vocabulary — the platform benchmark's own pairing), baseline-vs-speculative comparison with acceptance-rate metrics and a lossless-verification equivalence oracle
+* [MtpSpeculativeDecodingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/MtpSpeculativeDecodingExample.java)
+Multi-Token Prediction (MTP) speculative decoding using a model's bundled next-next-token predictor head (no external draft model), verifying bit-identical output against plain greedy decoding
 * [SpeculativeDecodingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/SpeculativeDecodingExample.java)
 Speculative decoding: NgramSpeculator, DraftModelSpeculator, SpeculativeDecodeLoop, acceptance rate tuning
 * [ContinuousBatchingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/ContinuousBatchingExample.java)
 Continuous batching: ContinuousBatchScheduler, ChunkedPrefillEngine, slot management, throughput optimization
+* [ConstrainedJsonAndToolCallingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/ConstrainedJsonAndToolCallingExample.java)
+Structured JSON generation & tool calling: `JsonSchemaConstraint`, `ConstraintMasker`, `ToolCallConstraint`, `ToolCallParser`, `ToolSchemaValidator`, and `FamilyChatTemplates` (Qwen, DeepSeek, GLM)
+* [KVCacheManagementExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/KVCacheManagementExample.java)
+Advanced KV cache management: `PagedKVCache` (copy-on-write prefix sharing, rollback, active INT8 quantization), `RadixPrefixCache` with disk persistence, `TurboQuantCodebook`, `StreamingLLMEvictionPolicy`, `H2OEvictionPolicy`, `KVCacheCheckpointManager`, and `MLAKVCache`
+* [MultiLoraServingExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/MultiLoraServingExample.java)
+Multi-tenant LoRA serving: mixed-rank `MultiLoraAdapterRegistry`, zero-pad segmented `MultiLoraSgmv` (projection & LM-head adaptation verified against per-row reference), and `ContinuousBatchConfig` / `ContinuousBatchScheduler`
+* [SamplingStrategiesExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/generation/SamplingStrategiesExample.java)
+Every SamplingConfig knob demonstrated on one prompt with one loaded model (runtime config swap via `setSamplingConfig`, no reload): greedy, temperature + top-k/top-p, min-p, typical-p (locally typical sampling), XTC exclude-top-choices, repetition vs frequency/presence penalties, and the `llamaCppDefaults()` preset -- with guidance on when to reach for each
 
 ### Advanced: LLM Evaluation (NEW)
 * [LLMEvalBenchmarkExample.java](./src/main/java/org/nd4j/examples/samediff/advanced/evaluation/LLMEvalBenchmarkExample.java)

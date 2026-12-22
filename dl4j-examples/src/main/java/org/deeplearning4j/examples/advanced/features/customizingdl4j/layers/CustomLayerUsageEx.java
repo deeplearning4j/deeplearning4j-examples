@@ -21,6 +21,8 @@ package org.deeplearning4j.examples.advanced.features.customizingdl4j.layers;
 
 import org.deeplearning4j.examples.advanced.features.customizingdl4j.layers.layer.CustomLayer;
 import org.deeplearning4j.gradientcheck.GradientCheckUtil;
+import org.deeplearning4j.gradientcheck.MLNConfig;
+import org.deeplearning4j.gradientcheck.PrintMode;
 import org.deeplearning4j.nn.conf.MultiLayerConfiguration;
 import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
 import org.deeplearning4j.nn.conf.distribution.NormalDistribution;
@@ -205,12 +207,12 @@ public class CustomLayerUsageEx {
             System.out.println("# params, layer " + i + ":\t" + net.getLayer(i).numParams());
         }
 
-        GradientCheckUtil.MLNConfig mlnConfig = new GradientCheckUtil.MLNConfig()
+        MLNConfig mlnConfig = new MLNConfig()
                 .net(net)
                 .epsilon(gradient_check_epsilon)
                 .maxRelError(max_relative_error)
                 .minAbsoluteError(min_absolute_error)
-                .print(GradientCheckUtil.PrintMode.FAILURES_ONLY)
+                .print(PrintMode.FAILURES_ONLY)
                 .exitOnFirstError(return_on_first_failure)
                 .input(features)
                 .labels(labels);

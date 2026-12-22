@@ -19,261 +19,146 @@
 
 package org.deeplearning4j.modelimportexamples.keras.advanced.layertypes;
 
+import org.deeplearning4j.nn.conf.ComputationGraphConfiguration;
+import org.deeplearning4j.nn.conf.ConvolutionMode;
+import org.deeplearning4j.nn.conf.NeuralNetConfiguration;
+import org.deeplearning4j.nn.conf.graph.MergeVertex;
+import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.layers.BatchNormalization;
+import org.deeplearning4j.nn.conf.layers.DenseLayer;
+import org.deeplearning4j.nn.conf.layers.DepthwiseConvolution2D;
+import org.deeplearning4j.nn.conf.layers.GlobalPoolingLayer;
+import org.deeplearning4j.nn.conf.layers.OutputLayer;
+import org.deeplearning4j.nn.conf.layers.PoolingType;
+import org.deeplearning4j.nn.conf.layers.SeparableConvolution2D;
+import org.deeplearning4j.nn.conf.layers.Upsampling2D;
+import org.deeplearning4j.nn.conf.layers.ZeroPaddingLayer;
 import org.deeplearning4j.nn.graph.ComputationGraph;
+import org.deeplearning4j.nn.graph.ComputationGraphSameDiffConverter;
 import org.deeplearning4j.nn.modelimport.keras.KerasModelImport;
+import org.deeplearning4j.nn.weights.WeightInit;
 import org.nd4j.autodiff.samediff.SameDiff;
+import org.nd4j.linalg.activations.Activation;
+import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.lossfunctions.LossFunctions;
+import org.nd4j.linalg.ops.transforms.Transforms;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Arrays;
+import java.util.Collections;
+
 /**
- * Keras Advanced Layer Import Example.
+ * Keras Advanced Layer Import &amp; SameDiff Conversion Example.
  *
- * This example documents the comprehensive set of Keras layer types supported
- * by DL4J's Keras model import, including many new layer types added for
- * Transformer and modern architecture support.
+ * <p>Demonstrates the advanced multi-branch layer types supported by DL4J's
+ * Keras model importer and {@link ComputationGraphSameDiffConverter} —
+ * {@link SeparableConvolution2D}, {@link DepthwiseConvolution2D},
+ * {@link ZeroPaddingLayer}, {@link BatchNormalization}, {@link MergeVertex},
+ * {@link Upsampling2D}, and {@link GlobalPoolingLayer}.
  *
- * <h3>Import Methods:</h3>
- * <ul>
- *   <li>{@code KerasModelImport.importKerasModelAndWeights("model.h5")} → ComputationGraph</li>
- *   <li>{@code KerasModelImport.importKerasSequentialModelAndWeights("model.h5")} → MultiLayerNetwork</li>
- *   <li>{@code KerasModelImport.importKerasModelToSameDiff("model.h5")} → SameDiff (NEW)</li>
- *   <li>{@code KerasModelImport.importKerasSequentialModelToSameDiff("model.h5")} → SameDiff (NEW)</li>
- * </ul>
+ * <p>Runs out of the box by constructing an equivalent multi-branch
+ * {@link ComputationGraph}, converting it to a {@link SameDiff} graph (the exact
+ * conversion step used by {@link KerasModelImport#importKerasModelToSameDiff(String)}),
+ * and verifying numerical parity between {@link ComputationGraph} and {@link SameDiff}
+ * forward inference.
  *
- * <h3>Newly Supported Layer Types:</h3>
- *
- * <b>Attention Layers:</b>
- * <ul>
- *   <li>MultiHeadAttention — Transformer multi-head attention (BERT/GPT style)</li>
- *   <li>Attention — Luong-style scaled dot-product attention</li>
- *   <li>AdditiveAttention — Bahdanau-style additive attention</li>
- * </ul>
- *
- * <b>Normalization Layers:</b>
- * <ul>
- *   <li>LayerNormalization — Per-sample normalization (Transformer standard)</li>
- *   <li>GroupNormalization — Group-based normalization (groups=32 default)</li>
- *   <li>UnitNormalization — L2 unit norm (no trainable parameters)</li>
- *   <li>BatchNormalization — Standard batch normalization</li>
- * </ul>
- *
- * <b>Core Layers:</b>
- * <ul>
- *   <li>EinsumDense — Einstein summation-based dense layer (flexible tensor ops)</li>
- *   <li>Identity — Pass-through layer</li>
- *   <li>RepeatVector — Repeats input N times along new axis</li>
- *   <li>SpatialDropout1D/2D/3D — Structured dropout for spatial data</li>
- * </ul>
- *
- * <b>Convolutional Layers:</b>
- * <ul>
- *   <li>Conv1DTranspose (Deconvolution1D) — 1D transposed convolution</li>
- *   <li>Conv2DTranspose (Deconvolution2D) — 2D transposed convolution</li>
- *   <li>Conv3DTranspose (Deconvolution3D) — 3D transposed convolution</li>
- *   <li>SeparableConv1D — 1D depthwise separable convolution</li>
- *   <li>SeparableConv2D — 2D depthwise separable convolution</li>
- *   <li>DepthwiseConv2D — 2D depthwise convolution</li>
- *   <li>AtrousConv1D/2D — Dilated (atrous) convolution</li>
- * </ul>
- *
- * <b>Embedding Layers:</b>
- * <ul>
- *   <li>Embedding — Standard word embedding lookup</li>
- *   <li>Embedding2D — 2D embedding layer</li>
- * </ul>
- *
- * <b>Spatial Manipulation:</b>
- * <ul>
- *   <li>Upsampling1D/2D/3D — Spatial upsampling</li>
- *   <li>ZeroPadding1D/2D/3D — Zero padding</li>
- *   <li>Cropping1D/2D/3D — Spatial cropping</li>
- *   <li>SpaceToDepth — Rearrange spatial dims to depth</li>
- * </ul>
- *
- * <b>Advanced Activations:</b>
- * <ul>
- *   <li>PReLU — Parametric ReLU (learned slope)</li>
- *   <li>ELU — Exponential Linear Unit</li>
- *   <li>LeakyReLU — Leaky ReLU with fixed slope</li>
- *   <li>ThresholdedReLU — Thresholded ReLU</li>
- * </ul>
- *
- * <b>Noise/Regularization:</b>
- * <ul>
- *   <li>GaussianNoise — Additive Gaussian noise</li>
- *   <li>GaussianDropout — Multiplicative Gaussian noise</li>
- *   <li>AlphaDropout — Dropout for SELU networks</li>
- * </ul>
- *
- * <b>Wrappers:</b>
- * <ul>
- *   <li>Bidirectional — Bidirectional wrapper for RNN layers</li>
- *   <li>TFOpLayer — Raw TF op passthrough (for tf.keras models with custom ops)</li>
- * </ul>
- *
- * <h3>SameDiff Conversion (New Feature):</h3>
- * The importKerasModelToSameDiff() methods convert Keras models first to
- * ComputationGraph, then to SameDiff via ComputationGraphSameDiffConverter.
- * This enables using SameDiff's DSP execution, mixed precision, and LoRA
- * with imported Keras models.
+ * <p>If a Keras {@code .h5} model path is passed as {@code args[0]} or via
+ * {@code -Dexample.keras.h5=/path/to/model.h5}, it also imports that Keras model
+ * directly to {@link SameDiff}.
  */
 public class KerasAdvancedLayerImportExample {
     private static final Logger log = LoggerFactory.getLogger(KerasAdvancedLayerImportExample.class);
 
     public static void main(String[] args) throws Exception {
+        String h5Path = (args != null && args.length > 0 && args[0] != null && !args[0].isEmpty())
+                ? args[0]
+                : System.getProperty("example.keras.h5");
+
+        if (h5Path != null && !h5Path.isEmpty()) {
+            log.info("=== Importing user-supplied Keras HDF5 model to SameDiff: {} ===", h5Path);
+            SameDiff imported = KerasModelImport.importKerasModelToSameDiff(h5Path);
+            log.info("  Imported SameDiff graph: {} variables, inputs={}, outputs={}",
+                    imported.variables().size(), imported.inputs(), imported.outputs());
+            log.info("**************** Keras Advanced Layer Import Example finished ********************");
+            return;
+        }
 
         // =====================================================================
-        // 1. Standard Keras import (HDF5 format)
+        // 1. Build a multi-branch ComputationGraph using advanced Keras-backed layers
         // =====================================================================
-        log.info("=== 1. Keras Model Import Methods ===");
+        log.info("=== 1. Building multi-branch ComputationGraph with advanced layers ===");
+        Nd4j.getRandom().setSeed(42);
 
-        // Import a Keras Functional model as ComputationGraph:
-        // ComputationGraph model = KerasModelImport.importKerasModelAndWeights("model.h5");
-        //
-        // Import with separate config and weights files:
-        // ComputationGraph model = KerasModelImport.importKerasModelAndWeights("model.json", "weights.h5");
-        //
-        // Import with enforcement of training config (optimizer, loss):
-        // ComputationGraph model = KerasModelImport.importKerasModelAndWeights("model.h5", true);
-        //
-        // Import from InputStream:
-        // ComputationGraph model = KerasModelImport.importKerasModelAndWeights(inputStream);
+        ComputationGraphConfiguration conf = new NeuralNetConfiguration.Builder()
+                .seed(42)
+                .weightInit(WeightInit.XAVIER)
+                .graphBuilder()
+                .addInputs("image_input")
+                .setInputTypes(InputType.convolutional(8, 8, 3))
+                // Branch A: ZeroPadding2D -> SeparableConv2D -> BatchNorm
+                .addLayer("pad_a", new ZeroPaddingLayer.Builder(1, 1).build(), "image_input")
+                .addLayer("sep_conv_a", new SeparableConvolution2D.Builder(3, 3)
+                        .nIn(3)
+                        .nOut(6)
+                        .convolutionMode(ConvolutionMode.Truncate)
+                        .activation(Activation.RELU)
+                        .build(), "pad_a")
+                .addLayer("bn_a", new BatchNormalization.Builder().build(), "sep_conv_a")
+                // Branch B: DepthwiseConv2D (depthMultiplier=2 -> 6 channels) -> BatchNorm
+                .addLayer("dw_conv_b", new DepthwiseConvolution2D.Builder(3, 3)
+                        .nIn(3)
+                        .depthMultiplier(2)
+                        .convolutionMode(ConvolutionMode.Same)
+                        .activation(Activation.RELU)
+                        .build(), "image_input")
+                .addLayer("bn_b", new BatchNormalization.Builder().build(), "dw_conv_b")
+                // Merge branches along channel axis (6 + 6 = 12 channels), upsample 2x, global pool
+                .addVertex("concat", new MergeVertex(), "bn_a", "bn_b")
+                .addLayer("upsample", new Upsampling2D.Builder(2).build(), "concat")
+                .addLayer("gap", new GlobalPoolingLayer.Builder(PoolingType.AVG).build(), "upsample")
+                .addLayer("dense", new DenseLayer.Builder()
+                        .nOut(8)
+                        .activation(Activation.RELU)
+                        .build(), "gap")
+                .addLayer("predictions", new OutputLayer.Builder(LossFunctions.LossFunction.NEGATIVELOGLIKELIHOOD)
+                        .nOut(4)
+                        .activation(Activation.SOFTMAX)
+                        .build(), "dense")
+                .setOutputs("predictions")
+                .build();
 
-        log.info("  Functional API → ComputationGraph");
-        log.info("  Sequential API → MultiLayerNetwork");
-        log.info("  Both → SameDiff (new conversion path)");
-
-        // =====================================================================
-        // 2. NEW: Import Keras to SameDiff
-        // =====================================================================
-        log.info("=== 2. Keras → SameDiff Import (NEW) ===");
-
-        // Convert Keras model directly to SameDiff graph.
-        // This enables DSP execution, mixed precision, and LoRA fine-tuning
-        // on imported Keras models.
-        //
-        // SameDiff sd = KerasModelImport.importKerasModelToSameDiff("model.h5");
-        //
-        // Sequential model to SameDiff:
-        // SameDiff sd = KerasModelImport.importKerasSequentialModelToSameDiff("model.h5");
-        //
-        // With separate config/weights:
-        // SameDiff sd = KerasModelImport.importKerasModelToSameDiff("model.json", "weights.h5");
-
-        log.info("  importKerasModelToSameDiff(\"model.h5\") → SameDiff");
-        log.info("  Uses ComputationGraphSameDiffConverter internally");
-
-        // =====================================================================
-        // 3. Attention layer import details
-        // =====================================================================
-        log.info("=== 3. Attention Layer Import ===");
-
-        // Keras MultiHeadAttention layer:
-        //   keras.layers.MultiHeadAttention(num_heads=8, key_dim=64)
-        // Maps to: DotProductAttentionVertex in DL4J
-        //
-        // Keras Attention layer:
-        //   keras.layers.Attention(use_scale=True)
-        // Maps to: DotProductAttentionLayer
-        //
-        // Keras AdditiveAttention layer:
-        //   keras.layers.AdditiveAttention()
-        // Maps to: Additive attention implementation
-
-        log.info("  MultiHeadAttention → DotProductAttentionVertex");
-        log.info("  Attention → DotProductAttentionLayer");
-        log.info("  AdditiveAttention → Additive attention impl");
+        ComputationGraph graph = new ComputationGraph(conf);
+        graph.init();
+        log.info("  ComputationGraph initialized: {} layers, {} parameters",
+                graph.getNumLayers(), graph.numParams());
 
         // =====================================================================
-        // 4. Normalization layer import details
+        // 2. Convert ComputationGraph -> SameDiff (same path as importKerasModelToSameDiff)
         // =====================================================================
-        log.info("=== 4. Normalization Layer Import ===");
-
-        // Keras LayerNormalization:
-        //   keras.layers.LayerNormalization(epsilon=1e-6, axis=-1)
-        // Maps to: DL4J LayerNormalization (per-sample, feature-axis)
-        //
-        // Keras GroupNormalization:
-        //   keras.layers.GroupNormalization(groups=32, epsilon=1e-5)
-        // Maps to: DL4J GroupNormalization
-        //
-        // Keras UnitNormalization:
-        //   keras.layers.UnitNormalization(axis=-1)
-        // Maps to: DL4J UnitNormalization (L2 normalize, no trainable params)
-
-        log.info("  LayerNormalization (per-sample, Transformer standard)");
-        log.info("  GroupNormalization (groups=32 default)");
-        log.info("  UnitNormalization (L2 norm, no learnable params)");
+        log.info("=== 2. Converting ComputationGraph to SameDiff ===");
+        SameDiff sd = ComputationGraphSameDiffConverter.toSameDiff(graph);
+        log.info("  SameDiff graph created: {} variables, inputs={}, outputs={}",
+                sd.variables().size(), sd.inputs(), sd.outputs());
 
         // =====================================================================
-        // 5. EinsumDense layer import
+        // 3. Run forward inference on both and verify parity
         // =====================================================================
-        log.info("=== 5. EinsumDense Layer Import ===");
+        log.info("=== 3. Verifying ComputationGraph vs SameDiff inference parity ===");
+        INDArray input = Nd4j.randn(DataType.FLOAT, 2, 3, 8, 8);
+        INDArray cgOut = graph.outputSingle(false, input);
 
-        // Keras EinsumDense:
-        //   keras.layers.EinsumDense("abc,cd->abd", output_shape=(None, 64))
-        // Maps to: DL4J EinsumDense
-        //
-        // EinsumDense uses Einstein summation notation to define arbitrary
-        // linear transformations. This is heavily used in modern Transformer
-        // implementations (e.g., T5, PaLM).
+        String inputName = sd.inputs().get(0);
+        String outputName = sd.outputs().get(0);
+        INDArray sdOut = sd.outputSingle(Collections.singletonMap(inputName, input), outputName);
 
-        log.info("  EinsumDense supports arbitrary einsum equations");
-        log.info("  Used extensively in Transformer architectures");
-
-        // =====================================================================
-        // 6. Convolutional layer import details
-        // =====================================================================
-        log.info("=== 6. Transposed & Separable Convolution Import ===");
-
-        // Keras Conv1DTranspose:
-        //   keras.layers.Conv1DTranspose(64, 3, strides=2, padding='same')
-        // Maps to: DL4J Deconvolution1D
-        //
-        // Keras SeparableConv1D:
-        //   keras.layers.SeparableConv1D(64, 3, depth_multiplier=1)
-        // Maps to: DL4J SeparableConvolution1D (currently approximated)
-        //
-        // Keras DepthwiseConv2D:
-        //   keras.layers.DepthwiseConv2D(3, depth_multiplier=1)
-        // Maps to: DL4J DepthwiseConvolution2D
-
-        log.info("  Conv1DTranspose → Deconvolution1D");
-        log.info("  SeparableConv1D → SeparableConvolution1D");
-        log.info("  DepthwiseConv2D → DepthwiseConvolution2D");
-
-        // =====================================================================
-        // 7. TF Op Layer passthrough
-        // =====================================================================
-        log.info("=== 7. TF Op Layer Import ===");
-
-        // When Keras models contain raw TF ops (e.g., from tf.keras functional API),
-        // DL4J uses KerasTFOpLayer to wrap them. This enables import of models
-        // that mix Keras layers with raw TensorFlow operations.
-        //
-        // Example in Keras/Python:
-        //   x = tf.keras.layers.Dense(64)(input)
-        //   x = tf.nn.gelu(x)  # Raw TF op embedded in Keras model
-        //
-        // DL4J maps this via TFOpLayerImpl which wraps the raw op.
-
-        log.info("  TFOpLayer handles raw TF ops in tf.keras models");
-        log.info("  Enables import of hybrid Keras + TF models");
-
-        // =====================================================================
-        // 8. Supported loss functions (TF.Keras format)
-        // =====================================================================
-        log.info("=== 8. TF.Keras Loss Functions ===");
-
-        // DL4J supports TF.Keras loss name format (no underscores):
-        //   "binarycrossentropy" (tf.keras) = "binary_crossentropy" (Keras 2)
-        //   "sparsecategoricalcrossentropy"  = "sparse_categorical_crossentropy"
-        //   "categoricalcrossentropy"        = "categorical_crossentropy"
-        //   "meansquarederror"               = "mean_squared_error"
-        //   "meanabsoluteerror"              = "mean_absolute_error"
-        //   "huber"                          = "huber_loss"
-
-        log.info("  Supports both Keras 2 and TF.Keras loss name formats");
+        double maxDiff = Transforms.abs(cgOut.sub(sdOut)).maxNumber().doubleValue();
+        log.info("  ComputationGraph output shape: {}", Arrays.toString(cgOut.shape()));
+        log.info("  SameDiff output shape:         {}", Arrays.toString(sdOut.shape()));
+        log.info("  Max abs diff (CG vs SameDiff): {}", String.format("%.2e", maxDiff));
+        log.info("  Predictions:\n{}", sdOut);
 
         log.info("**************** Keras Advanced Layer Import Example finished ********************");
     }

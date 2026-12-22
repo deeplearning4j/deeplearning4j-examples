@@ -19,10 +19,18 @@
 
 package org.nd4j.examples.samediff.quickstart.training;
 
+import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.config.*;
+import org.nd4j.autodiff.samediff.rl.DPOTrainer;
 import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * RL Alignment Configuration Examples.
@@ -405,6 +413,41 @@ public class RLAlignmentConfigExample {
         log.info("  | DrGRPO   | Yes         | Prompts + scorer | Medium         |");
         log.info("  +----------+-------------+------------------+----------------+");
         log.info("  RM = Reward Model, prefs = preference pairs (chosen/rejected)");
+
+        // =====================================================================
+        // 12. Live Execution — Running DPOTrainer with DPOConfig
+        // =====================================================================
+        log.info("=== 12. Live DPO Alignment Step ===");
+        Nd4j.getRandom().setSeed(42);
+        SameDiff policy = buildCompactPolicy("policy");
+        SameDiff reference = buildCompactPolicy("reference");
+
+        DPOConfig liveDpo = DPOConfig.standard("logits", "chosen", "rejected");
+        liveDpo.setLogits2D(true);
+        liveDpo.setLearningRate(1e-3);
+
+        DPOTrainer trainer = new DPOTrainer(policy, reference, liveDpo);
+        Map<String, INDArray> dpoInputs = new HashMap<>();
+        dpoInputs.put("chosen", Nd4j.randn(DataType.FLOAT, 4, 16));
+        dpoInputs.put("rejected", Nd4j.randn(DataType.FLOAT, 4, 16));
+
+        for (int step = 1; step <= 3; step++) {
+            double loss = trainer.trainStep(dpoInputs);
+            log.info("  DPO step {} loss: {}", step, String.format("%.6f", loss));
+        }
+
         log.info("**************** RL Alignment Config Example finished ********************");
+    }
+
+    private static SameDiff buildCompactPolicy(String prefix) {
+        SameDiff sd = SameDiff.create();
+        SDVariable input = sd.placeHolder("input", DataType.FLOAT, -1, 16);
+        SDVariable w1 = sd.var(prefix + "_w1", Nd4j.randn(DataType.FLOAT, 16, 12).muli(0.05));
+        SDVariable b1 = sd.var(prefix + "_b1", Nd4j.zeros(DataType.FLOAT, 12));
+        SDVariable w2 = sd.var(prefix + "_w2", Nd4j.randn(DataType.FLOAT, 12, 8).muli(0.05));
+        SDVariable b2 = sd.var(prefix + "_b2", Nd4j.zeros(DataType.FLOAT, 8));
+        SDVariable h = sd.nn.relu(sd.mmul(input, w1).add(b1), 0.0);
+        sd.mmul(h, w2).add(b2).rename("logits");
+        return sd;
     }
 }

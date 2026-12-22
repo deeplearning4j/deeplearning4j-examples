@@ -12,13 +12,13 @@ public class QuickTest {
     public void runTestExamples() throws Exception {
         System.out.println("Beginning MultiClassLogitExample");
         MultiClassLogitExample.main(new String[]{});
-        System.out.println("Ending WorkspacesExample");
-        WorkspacesExample.main(new String[]{});
-        System.out.println("Beginning WorkspacesExample");
         System.out.println("Ending MultiClassLogitExample");
+        System.out.println("Beginning WorkspacesExample");
+        WorkspacesExample.main(new String[]{});
+        System.out.println("Ending WorkspacesExample");
+        System.out.println("Beginning CustomOpsExamples");
         CustomOpsExamples.main(new String[]{});
-
-
+        System.out.println("Ending CustomOpsExamples");
     }
 
 

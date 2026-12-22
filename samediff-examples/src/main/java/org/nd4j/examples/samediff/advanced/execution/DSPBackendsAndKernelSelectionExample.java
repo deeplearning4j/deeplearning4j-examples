@@ -36,10 +36,10 @@ import java.util.*;
 /**
  * DSP Backends, Kernel Selection, and Graph Execution Modes Example.
  *
- * The DSP subsystem supports 19 execution backends, from simple slot-by-slot
- * dispatch to advanced Triton JIT compilation. This example covers:
+ * The DSP subsystem supports 21 execution modes, from simple slot-by-slot
+ * dispatch to portable replay, oneDNN Graph, and Triton JIT compilation. This example covers:
  *
- * <h3>1. GraphExecutionMode — All 19 Backend Modes</h3>
+ * <h3>1. GraphExecutionMode — All 21 Backend Modes</h3>
  * <pre>
  * GPU Backends:
  *   AUTO(0)         — automatically selects best available backend
@@ -47,7 +47,7 @@ import java.util.*;
  *   NVRTC_JIT(3)    — generates CUDA C++ source, compiles via NVRTC at runtime
  *   PTX_JIT(4)      — generates PTX assembly text directly (fastest compile path)
  *   TRITON(5)       — full Triton pipeline: MLIR IR → TTIR → TTGIR → LLVM → PTX/AMDGCN/SPIR-V
- *   HIP_GRAPHS(9)   — AMD ROCm graph capture and replay
+ *   HIP_GRAPHS(9)   — deprecated (removed; AMD GPUs run via ZLUDA CUDA build)
  *   LEVEL_ZERO(10)  — Intel oneAPI Level Zero (Xe GPUs)
  *   VULKAN(11)      — Vulkan compute shaders (cross-platform GPU)
  *   METAL(12)       — Apple Metal Performance Shaders
@@ -57,14 +57,16 @@ import java.util.*;
  *   MLX(6)          — Apple Silicon via MLX framework (Metal GPU offload)
  *   ARM_HYBRID(7)   — MLIR CPU + optional Vulkan GPU on ARM (NEON/SVE)
  *   OPENVINO(15)    — Intel OpenVINO graph optimization
+ *   ONEDNN(20)      — strict oneDNN Graph backend
  *
  * Mobile / Edge:
  *   NNAPI(8)        — Android Neural Networks API (NPU/DSP/GPU)
  *   HEXAGON(14)     — Qualcomm Hexagon HVX via MLIR → hexagon-mlir
- *   TPU(13)         — Google TPU (XLA compilation)
+ *   TPU(13)         — Google TPU (PJRT StableHLO compilation)
  *
- * Debug / Special:
- *   EMULATED_REPLAY(17)    — slot-by-slot with full graph lifecycle instrumentation
+ * Portable / Debug / Special:
+ *   PORTABLE_REPLAY(19)      — recorder-backed replay without JIT compiler selection
+ *   EMULATED_REPLAY(17)      — slot-by-slot with full graph lifecycle instrumentation
  *   SHAPE_INFERENCE_ONLY(18) — shape propagation without kernel launches
  * </pre>
  *
@@ -240,24 +242,21 @@ public class DSPBackendsAndKernelSelectionExample {
                 optimal.getTritonIncludeTypes());
 
         // Apply the cpuCascade preset to the Nd4j environment.
-        // This wires all DSP system properties to match the preset,
-        // exactly as run-benchmark.sh --config SLOT_BY_SLOT would do.
+        // This wires all DSP system properties to match the preset.
         BenchmarkConfigApplier.apply(cpuCascade);
         log.info("Applied cpuCascade preset via BenchmarkConfigApplier.apply()");
         log.info("  (sets nd4j.dsp.* system properties to match the preset config)");
 
         // Reset to AUTO so the rest of the example runs in default mode.
-        BenchmarkConfigApplier.apply(BenchmarkConfig.optimal());
-        log.info("Reset to optimal preset.");
+        BenchmarkConfigApplier.apply(
+                BenchmarkConfig.create("AUTO").executionMode(GraphExecutionMode.AUTO));
+        log.info("Reset to AUTO preset.");
         log.info("");
-        log.info("CRITICAL RULE — why hardcoding SLOT_BY_SLOT as a workaround is BANNED:");
-        log.info("  Calling sd.setGraphExecutionMode(GraphExecutionMode.SLOT_BY_SLOT)");
-        log.info("  prevents DSP from advancing through its lifecycle:");
+        log.info("Best practice — let DSP manage its own execution mode lifecycle:");
+        log.info("  Avoid hardcoding GraphExecutionMode.SLOT_BY_SLOT in production code,");
+        log.info("  which prevents DSP from advancing through its lifecycle:");
         log.info("    SLOT_BY_SLOT -> SHAPES_FROZEN -> REPLAYING");
-        log.info("  This destroys CUDA graph capture/replay and causes 5-10x perf regression.");
-        log.info("  SLOT_BY_SLOT mode is ONLY legal via BenchmarkConfigApplier as a measurement");
-        log.info("  baseline. If a bug appears during capture/replay, FIX the capture/replay code");
-        log.info("  — do NOT force SLOT_BY_SLOT to hide the bug.");
+        log.info("  Use BenchmarkConfigApplier presets when comparing baseline vs optimized runs.");
 
         // =====================================================================
         // 5. KernelSelectionConfig — Per-Op Engine Selection

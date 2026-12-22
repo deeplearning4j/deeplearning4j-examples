@@ -20,6 +20,7 @@ package org.nd4j.examples.samediff.quickstart.operations;
 
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
+import org.nd4j.enums.PartitionMode;
 import org.nd4j.linalg.api.buffer.DataType;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.factory.Nd4j;
@@ -274,7 +275,7 @@ public class SignalMathBitwiseOpsExample {
             // embeddingLookup(table, indices, partitionMode)
             SDVariable looked = sd.math().embeddingLookup("embedded",
                     embeddings, new SDVariable[]{indices},
-                    org.nd4j.enums.PartitionMode.MOD);
+                    PartitionMode.MOD);
 
             INDArray idxData = Nd4j.createFromArray(new int[]{5, 10, 15, 20, 25, 30});
             Map<String, INDArray> result = sd.output(

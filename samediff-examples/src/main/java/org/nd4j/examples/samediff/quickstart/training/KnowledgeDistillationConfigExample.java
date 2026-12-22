@@ -19,10 +19,17 @@
 
 package org.nd4j.examples.samediff.quickstart.training;
 
+import org.nd4j.autodiff.samediff.DistillationTrainer;
+import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.config.DistillationConfig;
+import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -232,6 +239,39 @@ public class KnowledgeDistillationConfigExample {
         log.info("  - alpha=1.0: pure distillation (no hard label supervision)");
         log.info("  - alpha=0.0: ignore teacher entirely (useless; just use CE directly)");
         log.info("  - Student and teacher variable names must match SameDiff graph variable names");
+
+        // =====================================================================
+        // 6. Live Execution — Running DistillationTrainer with Logit-KD Config
+        // =====================================================================
+        log.info("=== 6. Live Knowledge Distillation Execution ===");
+        Nd4j.getRandom().setSeed(42);
+        SameDiff teacher = buildModel("teacher", 32, "teacher_logits");
+        SameDiff student = buildModel("student", 12, "student_logits");
+
+        DistillationConfig liveKd = DistillationConfig.logitKD(
+                "student_logits", "teacher_logits",
+                logitKD.getTemperature(), logitKD.getAlpha());
+        liveKd.validate();
+
+        DistillationTrainer trainer = new DistillationTrainer(student, teacher, liveKd);
+        Map<String, INDArray> batch = Collections.singletonMap("input", Nd4j.randn(DataType.FLOAT, 8, 16));
+        for (int step = 1; step <= 3; step++) {
+            double loss = trainer.trainStep(batch);
+            log.info("  Logit-KD step {} loss: {}", step, String.format("%.6f", loss));
+        }
+
         log.info("**************** Knowledge Distillation Config Example finished ********************");
+    }
+
+    private static SameDiff buildModel(String prefix, int hiddenDim, String logitVarName) {
+        SameDiff sd = SameDiff.create();
+        SDVariable input = sd.placeHolder("input", DataType.FLOAT, -1, 16);
+        SDVariable w1 = sd.var(prefix + "_w1", Nd4j.randn(DataType.FLOAT, 16, hiddenDim).muli(0.1));
+        SDVariable b1 = sd.var(prefix + "_b1", Nd4j.zeros(DataType.FLOAT, hiddenDim));
+        SDVariable w2 = sd.var(prefix + "_w2", Nd4j.randn(DataType.FLOAT, hiddenDim, 8).muli(0.1));
+        SDVariable b2 = sd.var(prefix + "_b2", Nd4j.zeros(DataType.FLOAT, 8));
+        SDVariable h = sd.nn.relu(sd.mmul(input, w1).add(b1), 0.0);
+        sd.mmul(h, w2).add(b2).rename(logitVarName);
+        return sd;
     }
 }

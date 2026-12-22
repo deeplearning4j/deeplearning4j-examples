@@ -12,6 +12,8 @@ This project contains examples that demonstrate ONNX model import via SameDiff, 
 Import an ONNX model into a SameDiff computation graph
 * [OnnxImportSave.java](./src/main/java/org/deeplearning4j/modelimportexamples/onnx/OnnxImportSave.java)
 Import an ONNX model and save it in DL4J's native format
+* [OnnxRuntimeRunnerExample.java](./src/main/java/org/deeplearning4j/modelimportexamples/onnx/OnnxRuntimeRunnerExample.java)
+Execute an ONNX model natively via `OnnxRuntimeRunner` (`nd4j-onnxruntime`), import the same model into SameDiff via `OnnxFrameworkImporter`, and verify `0.00e+00` numerical parity
 * [ImageProcessUtils.java](./src/main/java/org/deeplearning4j/modelimportexamples/onnx/ImageProcessUtils.java)
 Image preprocessing utilities for running inference on imported models
 

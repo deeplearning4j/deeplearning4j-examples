@@ -22,6 +22,8 @@ package org.nd4j.examples.samediff.advanced.execution;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.execution.DspPlanDiskCache;
+import org.nd4j.autodiff.samediff.execution.DynamicShapePlan;
+import org.nd4j.autodiff.samediff.execution.DynamicShapeSlot;
 import org.nd4j.autodiff.samediff.execution.GraphExecutionMode;
 import org.nd4j.autodiff.samediff.execution.TritonCacheManager;
 import org.nd4j.linalg.api.buffer.DataType;
@@ -153,18 +155,19 @@ public class DSPDiskCacheAndTritonExample {
 
         // Compute a model identity hash — identifies THIS model's structure
         // regardless of weight values. Uses requested outputs + external input
-        // keys + slot count as the identity.
+        // keys + per-slot structural fingerprint as the identity.
         Set<String> requestedOutputs = new HashSet<>(Arrays.asList("output"));
-        String[] externalInputKeys = new String[]{"input", "w1", "b1", "w2", "b2"};
-        int numSlots = 10;  // example slot count
+        DynamicShapePlan compiledPlan = sd.compileDynamicShapePlan("output");
+        String[] externalInputKeys = compiledPlan.getExternalInputKeys();
+        DynamicShapeSlot[] slots = compiledPlan.getSlots();
 
         long modelIdentityHash = DspPlanDiskCache.computeModelIdentityHash(
-                requestedOutputs, externalInputKeys, numSlots);
+                requestedOutputs, externalInputKeys, slots);
         log.info("Model identity hash: 0x{}", Long.toHexString(modelIdentityHash));
 
         // Try loading by model identity (returns null if not cached)
         byte[] cachedPlan = DspPlanDiskCache.tryLoadByModelIdentity(
-                requestedOutputs, externalInputKeys, numSlots);
+                requestedOutputs, externalInputKeys, slots);
         log.info("Cached plan found by model identity: {}", cachedPlan != null);
 
         // Check if a specific hash exists in cache

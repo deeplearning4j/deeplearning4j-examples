@@ -65,7 +65,7 @@ import java.util.List;
  *
  * Run with:
  *   cd samediff-examples
- *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.VideoVLMExample"
+ *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.vlm.VideoVLMExample"
  */
 public class VideoVLMExample {
 

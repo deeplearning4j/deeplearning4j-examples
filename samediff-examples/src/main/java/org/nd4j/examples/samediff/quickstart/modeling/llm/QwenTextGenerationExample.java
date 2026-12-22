@@ -65,7 +65,7 @@ import java.util.List;
  *
  * Run with:
  *   cd samediff-examples
- *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.QwenTextGenerationExample"
+ *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.llm.QwenTextGenerationExample"
  *
  * For GPU acceleration, use nd4j-cuda backend:
  *   mvn exec:java -Dexec.mainClass="..." -Dnd4j.backend=nd4j-cuda-12.9-platform

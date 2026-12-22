@@ -21,6 +21,7 @@ package org.nd4j.examples.samediff.quickstart.operations;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.enums.ImageResizeMethod;
+import org.nd4j.enums.Mode;
 import org.nd4j.linalg.api.buffer.DataType;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.factory.Nd4j;
@@ -333,7 +334,7 @@ public class ImageOpsExample {
 
             // Constant padding with value 0.0
             SDVariable padded = sd.image().pad("padded", image, padding,
-                    org.nd4j.enums.Mode.CONSTANT, 0.0);
+                    Mode.CONSTANT, 0.0);
 
             INDArray imageData = Nd4j.rand(DataType.FLOAT, 1, 28, 28, 1);
             Map<String, INDArray> result = sd.output(

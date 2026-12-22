@@ -28,6 +28,7 @@ import org.nd4j.autodiff.listeners.records.History;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.TrainingConfig;
+import org.nd4j.autodiff.samediff.VariableType;
 import org.nd4j.autodiff.samediff.config.LoraConfig;
 import org.nd4j.autodiff.samediff.config.SFTConfig;
 import org.nd4j.autodiff.samediff.peft.PeftModel;
@@ -41,6 +42,7 @@ import org.nd4j.linalg.dataset.api.iterator.MultiDataSetIterator;
 import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.linalg.indexing.NDArrayIndex;
 import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.ops.transforms.Transforms;
 import org.nd4j.linalg.schedule.CosineWarmupSchedule;
 import org.nd4j.weightinit.impl.XavierInitScheme;
 import org.slf4j.Logger;
@@ -600,7 +602,7 @@ public class LLMInstructionFineTuningExample {
                     if (mask.getFloat(b, t) < 0.5f) continue;
                     INDArray position = logits.get(NDArrayIndex.point(b), NDArrayIndex.point(t), NDArrayIndex.all());
                     double max = position.maxNumber().doubleValue();
-                    double logSumExp = Math.log(org.nd4j.linalg.ops.transforms.Transforms
+                    double logSumExp = Math.log(Transforms
                             .exp(position.sub(max), false).sumNumber().doubleValue()) + max;
                     double logProb = position.getDouble(labels.getInt((int) b, t)) - logSumExp;
                     totalNll -= logProb;
@@ -650,7 +652,7 @@ public class LLMInstructionFineTuningExample {
     private static long countParams(SameDiff sd) {
         long total = 0;
         for (SDVariable v : sd.variables()) {
-            if (v.getVariableType() == org.nd4j.autodiff.samediff.VariableType.VARIABLE
+            if (v.getVariableType() == VariableType.VARIABLE
                     && v.getArr() != null) {
                 total += v.getArr().length();
             }

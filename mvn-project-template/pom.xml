@@ -30,12 +30,19 @@ information regarding copyright ownership.
     <artifactId>deeplearning4j-example-sample</artifactId>
     <version>1.0.0-SNAPSHOT</version>
 
-    <!-- Properties Section. Change ND4J versions here, if required -->
+    <!-- Properties Section. Change ND4J versions or backend here, if required -->
     <properties>
         <dl4j-master.version>1.0.0-SNAPSHOT</dl4j-master.version>
-        <logback.version>1.2.3</logback.version>
+        <!-- Switch nd4j.backend here or via -Dnd4j.backend=<artifactId> for hardware acceleration:
+             nd4j-native (CPU, default), nd4j-cuda-12.9-platform (NVIDIA CUDA),
+             nd4j-vulkan-platform (cross-vendor Vulkan GPU meta-backend: NVIDIA/AMD/Intel/Broadcom V3D/Mobile/MoltenVK),
+             nd4j-metal (Apple Silicon Metal), nd4j-zluda-12.9-platform (AMD ROCm ZLUDA),
+             nd4j-tpu (Google Cloud TPU), nd4j-hexagon (Qualcomm Hexagon NPU) -->
+        <nd4j.backend>nd4j-native</nd4j.backend>
+        <logback.version>1.5.18</logback.version>
         <java.version>11</java.version>
-        <maven-shade-plugin.version>2.4.3</maven-shade-plugin.version>
+        <maven-compiler-plugin.version>3.8.1</maven-compiler-plugin.version>
+        <maven-shade-plugin.version>3.5.1</maven-shade-plugin.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -56,24 +63,31 @@ information regarding copyright ownership.
     </repositories>
 
     <dependencies>
-        <!-- deeplearning4j-core: contains main functionality and neural networks -->
+        <!-- Primary API: ND4J + SameDiff + DSP execution engine -->
+        <dependency>
+            <groupId>org.eclipse.deeplearning4j</groupId>
+            <artifactId>nd4j-api</artifactId>
+            <version>${dl4j-master.version}</version>
+        </dependency>
+
+        <!--
+        ND4J hardware backend: every project needs exactly one backend.
+        "nd4j-native" (paired with the platform classifier profile below) is for CPUs.
+        Swap via -Dnd4j.backend=nd4j-cuda-12.9-platform, nd4j-vulkan-platform, nd4j-metal, etc.
+        -->
+        <dependency>
+            <groupId>org.eclipse.deeplearning4j</groupId>
+            <artifactId>${nd4j.backend}</artifactId>
+            <version>${dl4j-master.version}</version>
+        </dependency>
+
+        <!-- Optional: Classic DL4J layer-builder API (MultiLayerNetwork / ComputationGraph, used by LeNetMNIST.java).
+             You can remove this dependency if your project uses SameDiff directly. -->
         <dependency>
             <groupId>org.eclipse.deeplearning4j</groupId>
             <artifactId>deeplearning4j-core</artifactId>
             <version>${dl4j-master.version}</version>
         </dependency>
-
-        <!--
-        ND4J backend: every project needs one of these. The backend defines the hardware on which network training
-        will occur. "nd4j-native-platform" is for CPUs only (for running on all operating systems).
-        -->
-        <dependency>
-            <groupId>org.eclipse.deeplearning4j</groupId>
-            <artifactId>nd4j-native</artifactId>
-            <version>${dl4j-master.version}</version>
-        </dependency>
-
-        <!-- CUDA: to use GPU for training (CUDA) instead of CPU, change nd4j-native to nd4j-cuda-12.9-platform -->
         <!-- Requires CUDA 12.9 to be installed to use -->
 
 
@@ -92,11 +106,11 @@ information regarding copyright ownership.
 
     <build>
         <plugins>
-            <!-- Maven compiler plugin: compile for Java 8 -->
+            <!-- Maven compiler plugin: compile for Java 11 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.5.1</version>
+                <version>${maven-compiler-plugin.version}</version>
                 <configuration>
                     <release>${java.version}</release>
                 </configuration>
@@ -106,11 +120,11 @@ information regarding copyright ownership.
             <!--
             Maven shade plugin configuration: this is required so that if you build a single JAR file (an "uber-jar")
             it will contain all the required native libraries, and the backends will work correctly.
-            Used for example when running the following commants
+            Used for example when running the following commands:
 
             mvn package
             cd target
-            java -cp deeplearning4j-examples-1.0.0-beta-bin.jar org.deeplearning4j.LenetMnistExample
+            java -cp deeplearning4j-example-sample-1.0.0-SNAPSHOT-bin.jar org.deeplearning4j.example.sample.MyClass
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -154,5 +168,121 @@ information regarding copyright ownership.
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>javacpp-platform-default</id>
+            <activation>
+                <property>
+                    <name>!javacpp.platform</name>
+                </property>
+            </activation>
+            <properties>
+                <javacpp.platform>${os.name}-${os.arch}</javacpp.platform>
+            </properties>
+        </profile>
+        <profile>
+            <id>linux</id>
+            <activation>
+                <os><name>linux</name></os>
+            </activation>
+            <properties>
+                <os.name>linux</os.name>
+            </properties>
+        </profile>
+        <profile>
+            <id>macosx</id>
+            <activation>
+                <os><name>mac os x</name></os>
+            </activation>
+            <properties>
+                <os.name>macosx</os.name>
+            </properties>
+        </profile>
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os><family>windows</family></os>
+            </activation>
+            <properties>
+                <os.name>windows</os.name>
+            </properties>
+        </profile>
+        <profile>
+            <id>aarch64</id>
+            <activation>
+                <os><arch>aarch64</arch></os>
+            </activation>
+            <properties>
+                <os.arch>arm64</os.arch>
+            </properties>
+        </profile>
+        <profile>
+            <id>amd64</id>
+            <activation>
+                <os><arch>amd64</arch></os>
+            </activation>
+            <properties>
+                <os.arch>x86_64</os.arch>
+            </properties>
+        </profile>
+        <profile>
+            <id>nd4j-native-binary-default</id>
+            <activation>
+                <property>
+                    <name>!nd4j.backend</name>
+                </property>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>org.eclipse.deeplearning4j</groupId>
+                    <artifactId>nd4j-native</artifactId>
+                    <version>${dl4j-master.version}</version>
+                    <classifier>${javacpp.platform}</classifier>
+                </dependency>
+                <dependency>
+                    <groupId>org.bytedeco</groupId>
+                    <artifactId>javacpp</artifactId>
+                    <version>1.5.13</version>
+                    <classifier>${javacpp.platform}</classifier>
+                </dependency>
+                <dependency>
+                    <groupId>org.bytedeco</groupId>
+                    <artifactId>openblas</artifactId>
+                    <version>0.3.31-1.5.13</version>
+                    <classifier>${javacpp.platform}</classifier>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>nd4j-native-binary-explicit</id>
+            <activation>
+                <property>
+                    <name>nd4j.backend</name>
+                    <value>nd4j-native</value>
+                </property>
+            </activation>
+            <dependencies>
+                <dependency>
+                    <groupId>org.eclipse.deeplearning4j</groupId>
+                    <artifactId>nd4j-native</artifactId>
+                    <version>${dl4j-master.version}</version>
+                    <classifier>${javacpp.platform}</classifier>
+                </dependency>
+                <dependency>
+                    <groupId>org.bytedeco</groupId>
+                    <artifactId>javacpp</artifactId>
+                    <version>1.5.13</version>
+                    <classifier>${javacpp.platform}</classifier>
+                </dependency>
+                <dependency>
+                    <groupId>org.bytedeco</groupId>
+                    <artifactId>openblas</artifactId>
+                    <version>0.3.31-1.5.13</version>
+                    <classifier>${javacpp.platform}</classifier>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
 </project>

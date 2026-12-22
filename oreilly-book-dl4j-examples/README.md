@@ -1,7 +1,22 @@
-Deeplearning4J Examples
-=========================
-(NOTE TO READERS: THESE EXAMPLES ARE PRESENT FOR HISTORICAL REASONS ONLY. PLEASE USE THE OTHER EXAMPLES IN THIS REPOSITORY FOR THE MOST UP TO DATE CODE.)
-Repository of Deeplearning4J neural net examples:
+# O'Reilly Book DL4J Examples (Archival / Legacy)
+
+> **ARCHIVAL — DO NOT USE FOR NEW PROJECTS.**
+>
+> This directory is preserved strictly as historical companion code for the O'Reilly *Deep Learning* book (targeting legacy pre-`1.0.0-rewrite` DL4J `1.0.0-beta*` releases, old `org.deeplearning4j` / `org.nd4j` groupIds, and removed Apache Spark / RL4J modules). It is **not** maintained for Eclipse Deeplearning4j `1.0.0-rewrite` and will not build against `1.0.0-SNAPSHOT`.
+>
+> **For `1.0.0-rewrite` examples**, use the active top-level modules in this repository instead:
+> - [`../samediff-examples`](../samediff-examples) — Primary API: SameDiff, DSP execution & caching, LLMs, VLMs, TTS/STT, Diffusion, PEFT/LoRA/RL
+> - [`../onnx-import-examples`](../onnx-import-examples) — ONNX, ONNX Runtime, SafeTensors, TorchScript, GGUF, OmniHub
+> - [`../tensorflow-keras-import-examples`](../tensorflow-keras-import-examples) — TensorFlow, TFLite, Keras import
+> - [`../nd4j-ndarray-examples`](../nd4j-ndarray-examples) — ND4J `INDArray`, linear algebra, sparse ops
+> - [`../dl4j-examples`](../dl4j-examples) — Classic `MultiLayerNetwork` / `ComputationGraph` examples
+> - [`../data-pipeline-examples`](../data-pipeline-examples) — Local DataVec ETL pipelines
+
+---
+
+## Original Book Companion Contents
+
+Historical repository of Deeplearning4J neural net examples from the book:
 
 - MLP Neural Nets
 - Convolutional Neural Nets
@@ -10,26 +25,8 @@ Repository of Deeplearning4J neural net examples:
 - Word2Vec & GloVe
 - Anomaly Detection
 
----
-
-## Build and Run
-
-Use [Maven](https://maven.apache.org/) to build the examples.
-
-```
-mvn clean package
-```
-
-Run the `runexamples.sh` script to run the examples (requires [bash](https://www.gnu.org/software/bash/)). It will list the examples and prompt you for the one to run. Pass the `--all` argument to run all of them. (Other options are shown with `-h`).
-
-```
-./runexamples.sh [-h | --help]
-```
-
-
 ## Documentation
-For more information, check out [deeplearning4j.org](http://deeplearning4j.org/) and its [JavaDoc](http://deeplearning4j.org/doc/).
 
-If you notice issues, please log them, and if you want to contribute, submit a pull request. Input is welcome here.
+For current Eclipse Deeplearning4j `1.0.0-rewrite` documentation, visit [deeplearning4j.konduit.ai](https://deeplearning4j.konduit.ai/).
 
 

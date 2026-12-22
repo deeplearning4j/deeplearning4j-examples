@@ -19,6 +19,7 @@
 
 package org.nd4j.examples.samediff.gnn;
 
+import org.nd4j.linalg.api.buffer.DataType;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.factory.Nd4j;
 
@@ -99,7 +100,7 @@ public final class GnnExampleGraphs {
 
     /** One-hot encode integer class labels into a [n, numClasses] DOUBLE matrix. */
     public static INDArray oneHot(int[] labels, int numClasses) {
-        INDArray out = Nd4j.zeros(org.nd4j.linalg.api.buffer.DataType.DOUBLE, labels.length, numClasses);
+        INDArray out = Nd4j.zeros(DataType.DOUBLE, labels.length, numClasses);
         for (int i = 0; i < labels.length; i++) {
             out.putScalar(i, labels[i], 1.0);
         }

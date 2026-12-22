@@ -19,15 +19,24 @@
 
 package org.nd4j.examples.samediff.quickstart.training;
 
+import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.TrainingConfig;
 import org.nd4j.autodiff.samediff.config.*;
+import org.nd4j.autodiff.samediff.peft.PeftModel;
 import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.dataset.DataSet;
+import org.nd4j.linalg.dataset.adapter.SingletonDataSetIterator;
 import org.nd4j.linalg.dataset.curation.format.ChatTemplate;
+import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.linalg.learning.config.Adam;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * SameDiff Training Configuration Examples: SFT, LoRA, GRPO, DPO, and Mixed Precision.
@@ -184,6 +193,57 @@ public class SFTLoRATrainingConfigExample {
 
         log.info("  DPO beta: {}", dpoConfig.getBeta());
         log.info("  Method: {}", dpoConfig.getMethodName());
+
+        // =====================================================================
+        // 7. Live Execution — Training a LoRA-Wrapped SameDiff Model
+        // =====================================================================
+        log.info("=== 7. Live LoRA Training Execution ===");
+        Nd4j.getRandom().setSeed(42);
+        SameDiff sd = SameDiff.create();
+        SDVariable input = sd.placeHolder("input", DataType.FLOAT, -1, 16);
+        SDVariable label = sd.placeHolder("label", DataType.FLOAT, -1, 4);
+        SDVariable w1 = sd.var("w1", Nd4j.randn(DataType.FLOAT, 16, 12).muli(0.1));
+        SDVariable b1 = sd.var("b1", Nd4j.zeros(DataType.FLOAT, 12));
+        SDVariable w2 = sd.var("w2", Nd4j.randn(DataType.FLOAT, 12, 4).muli(0.1));
+        SDVariable b2 = sd.var("b2", Nd4j.zeros(DataType.FLOAT, 4));
+        SDVariable hidden = sd.nn.relu(sd.mmul(input, w1).add(b1), 0.0);
+        SDVariable logits = sd.mmul(hidden, w2).add(b2);
+        sd.loss.softmaxCrossEntropy("loss", label, logits, null);
+
+        LoraConfig liveLora = LoraConfig.builder()
+                .r(4)
+                .loraAlpha(8)
+                .loraDropout(0.0)
+                .targetModules(Arrays.asList("w1", "w2"))
+                .taskType(TaskType.CAUSAL_LM)
+                .build();
+        PeftModel peft = PeftModel.fromPretrained(sd, liveLora);
+        TrainingConfig liveTrainCfg = TrainingConfig.builder()
+                .updater(new Adam(1e-2))
+                .dataSetFeatureMapping("input")
+                .dataSetLabelMapping("label")
+                .build();
+        peft.getModel().setTrainingConfig(liveTrainCfg);
+
+        INDArray x = Nd4j.randn(DataType.FLOAT, 8, 16);
+        INDArray y = Nd4j.zeros(DataType.FLOAT, 8, 4);
+        for (int i = 0; i < 8; i++) {
+            y.putScalar(new int[]{i, i % 4}, 1.0f);
+        }
+        Map<String, INDArray> ph = new HashMap<>();
+        ph.put("input", x);
+        ph.put("label", y);
+        double lossBefore = peft.getModel().outputSingle(ph, "loss").getDouble(0);
+        peft.getModel().fit(new SingletonDataSetIterator(new DataSet(x, y)), 5);
+        double lossAfter = peft.getModel().outputSingle(ph, "loss").getDouble(0);
+        SameDiff merged = peft.mergeAndUnload();
+        log.info("  LoRA trainable params: {}/{} ({}%)",
+                peft.getTrainableParameterCount(),
+                peft.getTotalParameterCount(),
+                String.format("%.2f", peft.getTrainablePercentage()));
+        log.info("  Loss before training: {}, after 5 epochs: {}",
+                String.format("%.4f", lossBefore), String.format("%.4f", lossAfter));
+        log.info("  Merged model variables: {}", merged.variableNames().size());
 
         log.info("**************** Training Config Examples finished ********************");
     }

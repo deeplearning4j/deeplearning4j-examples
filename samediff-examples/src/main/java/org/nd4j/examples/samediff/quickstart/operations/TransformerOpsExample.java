@@ -303,9 +303,15 @@ public class TransformerOpsExample {
         System.out.println("\n=== Selective Scan (Mamba SSM) ===");
         {
             SameDiff sd = SameDiff.create();
-            SDVariable input = sd.placeHolder("input", DataType.FLOAT, 2, 128, 256);
+            int batch = 2, seqLen = 128, dModel = 256, stateSize = 16;
+            SDVariable input = sd.placeHolder("input", DataType.FLOAT, batch, seqLen, dModel);
+            SDVariable transition = sd.placeHolder("transition", DataType.FLOAT, batch, seqLen, stateSize);
+            SDVariable inputProjection = sd.placeHolder("inputProjection", DataType.FLOAT, batch, seqLen, stateSize);
+            SDVariable outputProjection = sd.placeHolder("outputProjection", DataType.FLOAT, batch, seqLen, stateSize);
+            SDVariable skipWeight = sd.placeHolder("skipWeight", DataType.FLOAT, dModel);
 
-            SDVariable scanOut = sd.nn().selectiveScan("ssm_out", input);
+            SDVariable scanOut = sd.nn().selectiveScan(
+                    "ssm_out", input, transition, inputProjection, outputProjection, skipWeight);
 
             System.out.println("  Selective scan: core of Mamba state-space model");
             System.out.println("  Replaces attention with O(n) linear recurrence");

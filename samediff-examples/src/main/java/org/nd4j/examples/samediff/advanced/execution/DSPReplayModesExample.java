@@ -19,6 +19,8 @@
 
 package org.nd4j.examples.samediff.advanced.execution;
 
+import org.eclipse.deeplearning4j.model.benchmark.BenchmarkConfig;
+import org.eclipse.deeplearning4j.model.benchmark.BenchmarkConfigApplier;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.diagnostics.DspDiagnostics;
@@ -45,7 +47,7 @@ import java.util.Map;
  *
  * <hr/>
  *
- * <h3>Hardware-Level Replay (CUDA Graphs, HIP Graphs, Vulkan, Metal, Level Zero)</h3>
+ * <h3>Hardware-Level Replay (CUDA Graphs, Vulkan, Metal, Level Zero, Portable Replay)</h3>
  *
  * <p>Hardware-level replay records an entire sequence of GPU kernel launches into
  * a graph object provided by the GPU driver, then replays that graph as a single
@@ -185,18 +187,21 @@ public class DSPReplayModesExample {
         log.info("Expect: matmul segments (cuBLAS) + element-wise segments (fusible)");
 
         // =====================================================================
-        // 2. SLOT_BY_SLOT — correctness baseline
+        // 2. SLOT_BY_SLOT — correctness baseline (via BenchmarkConfigApplier)
         // =====================================================================
         log.info("=== Mode 1: SLOT_BY_SLOT (correctness baseline) ===");
         log.info("  Each op executes individually. No fusion, no graph capture.");
-        log.info("  This is the reference for numerical correctness.");
+        log.info("  Configured via BenchmarkConfigApplier for measurement baselines only.");
 
         SameDiff sdSlot = cloneGraph(sd);
-        sdSlot.setDspAutoCompileEnabled(false);
-        sdSlot.setDspNativeAutoCompileEnabled(false);
-        sdSlot.setGraphExecutionMode(GraphExecutionMode.SLOT_BY_SLOT);
-
-        INDArray slotResult = sdSlot.outputSingle(ph, "output");
+        BenchmarkConfig autoReset = BenchmarkConfig.create("AUTO").executionMode(GraphExecutionMode.AUTO);
+        BenchmarkConfigApplier.apply(BenchmarkConfig.cpuSlotBySlot());
+        INDArray slotResult;
+        try {
+            slotResult = sdSlot.outputSingle(ph, "output");
+        } finally {
+            BenchmarkConfigApplier.apply(autoReset);
+        }
         log.info("  Output shape: {}", Arrays.toString(slotResult.shape()));
         log.info("  Output sum: {}", slotResult.sumNumber());
 
@@ -292,8 +297,11 @@ public class DSPReplayModesExample {
         sdTriton.setDspAutoCompileEnabled(true);
         sdTriton.setDspNativeAutoCompileEnabled(true);
 
-        // Use REDUCE_OVERHEAD for fast compilation
-        sdTriton.setDspCompilationMode(DspCompilationMode.REDUCE_OVERHEAD);
+        boolean isCudaBackend = Nd4j.getBackend().getClass().getSimpleName().toLowerCase().contains("cuda");
+        // Use REDUCE_OVERHEAD on CUDA (selects PTX/Triton JIT); keep AUTO on CPU
+        if (isCudaBackend) {
+            sdTriton.setDspCompilationMode(DspCompilationMode.REDUCE_OVERHEAD);
+        }
 
         ph.put("input", Nd4j.randn(batch, dim));
         INDArray tritonResult = sdTriton.outputSingle(ph, "output");
@@ -492,7 +500,8 @@ public class DSPReplayModesExample {
         log.info("SLOT_BY_SLOT:");
         log.info("  - No compilation, no fusion, no graph capture");
         log.info("  - Correctness baseline for validating other modes");
-        log.info("  - Use: sd.setGraphExecutionMode(GraphExecutionMode.SLOT_BY_SLOT)");
+        log.info("  - Use BenchmarkConfigApplier.apply(BenchmarkConfig.cpuSlotBySlot()) for baselines,");
+        log.info("    then restore BenchmarkConfigApplier.apply(BenchmarkConfig.optimal())");
         log.info("");
         log.info("COMPILE CLASSIFIER (must be enabled for all replay modes):");
         log.info("  sd.setDspAutoCompileEnabled(true)");

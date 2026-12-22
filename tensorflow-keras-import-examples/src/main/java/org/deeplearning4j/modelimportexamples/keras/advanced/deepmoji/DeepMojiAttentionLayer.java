@@ -20,6 +20,7 @@
 package org.deeplearning4j.modelimportexamples.keras.advanced.deepmoji;
 
 import org.deeplearning4j.nn.conf.inputs.InputType;
+import org.deeplearning4j.nn.conf.inputs.InputTypeRecurrent;
 import org.deeplearning4j.nn.conf.layers.samediff.SDLayerParams;
 import org.deeplearning4j.nn.conf.layers.samediff.SameDiffLayer;
 import org.deeplearning4j.nn.params.DefaultParamInitializer;
@@ -67,7 +68,7 @@ public class DeepMojiAttentionLayer extends SameDiffLayer {
                 + "\"): Expected RNN input, got " + inputType);
         }
         if (override) {
-            InputType.InputTypeRecurrent rnnType = (InputType.InputTypeRecurrent) inputType;
+            InputTypeRecurrent rnnType = (InputTypeRecurrent) inputType;
             this.nIn = (int) rnnType.getSize();
         }
     }
@@ -104,7 +105,7 @@ public class DeepMojiAttentionLayer extends SameDiffLayer {
             throw new IllegalStateException("Invalid input for DeepMoji attention layer (layer name=\"" + getLayerName()
                 + "\"): Expected RNN input, got " + inputType);
         }
-        InputType.InputTypeRecurrent rnnType = (InputType.InputTypeRecurrent) inputType;
+        InputTypeRecurrent rnnType = (InputTypeRecurrent) inputType;
         long size = rnnType.getSize();
 
         // Layer will "average out" time-step dimension

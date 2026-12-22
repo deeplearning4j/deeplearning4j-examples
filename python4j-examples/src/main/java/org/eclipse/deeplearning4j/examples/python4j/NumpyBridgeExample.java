@@ -88,7 +88,7 @@ public class NumpyBridgeExample {
                 "arr_info = arr * 1  # make a copy so we can return it safely\n";
 
             PythonExecutioner.exec(code, inputs, outputs);
-            INDArray result = outputs.<INDArray>get("arr_info").getValue();
+            INDArray result = (INDArray) outputs.get("arr_info").getValue();
             System.out.println("INDArray received back in Java : " + result);
         }
 
@@ -137,7 +137,7 @@ public class NumpyBridgeExample {
                 "C = np.dot(A, B)  # 2x3 @ 3x2 => 2x2\n";
 
             PythonExecutioner.exec(code, inputs, outputs);
-            INDArray dotProduct = outputs.<INDArray>get("C").getValue();
+            INDArray dotProduct = (INDArray) outputs.get("C").getValue();
             System.out.println("A @ B (dot product, shape 2x2):\n" + dotProduct);
         }
 
@@ -163,7 +163,7 @@ public class NumpyBridgeExample {
                 "mat_T = np.ascontiguousarray(mat.T)\n";
 
             PythonExecutioner.exec(code, inputs, outputs);
-            INDArray transposed = outputs.<INDArray>get("mat_T").getValue();
+            INDArray transposed = (INDArray) outputs.get("mat_T").getValue();
             System.out.println("Transposed (3x2):\n" + transposed);
         }
 
@@ -187,7 +187,7 @@ public class NumpyBridgeExample {
                 "reshaped = np.ascontiguousarray(flat.reshape(3, 4))\n";
 
             PythonExecutioner.exec(code, inputs, outputs);
-            INDArray reshaped = outputs.<INDArray>get("reshaped").getValue();
+            INDArray reshaped = (INDArray) outputs.get("reshaped").getValue();
             System.out.println("Reshaped to (3x4):\n" + reshaped);
         }
 
@@ -198,7 +198,7 @@ public class NumpyBridgeExample {
 
         INDArray float32Array = Nd4j.create(new float[]{1.1f, 2.2f, 3.3f}).castTo(DataType.FLOAT);
         INDArray float64Array = Nd4j.create(new double[]{1.1, 2.2, 3.3}).castTo(DataType.DOUBLE);
-        INDArray int32Array   = Nd4j.create(new int[]{1, 2, 3}, new long[]{3}).castTo(DataType.INT);
+        INDArray int32Array   = Nd4j.createFromArray(new int[]{1, 2, 3});
 
         try (PythonGIL gil = PythonGIL.lock()) {
             PythonVariables inputs = new PythonVariables();
@@ -239,7 +239,7 @@ public class NumpyBridgeExample {
                 "sigmoid_out = np.ascontiguousarray(1.0 / (1.0 + np.exp(-logits)))\n";
 
             PythonExecutioner.exec(code, inputs, outputs);
-            INDArray sigmoid = outputs.<INDArray>get("sigmoid_out").getValue();
+            INDArray sigmoid = (INDArray) outputs.get("sigmoid_out").getValue();
             System.out.println("Sigmoid: " + sigmoid);
         }
 

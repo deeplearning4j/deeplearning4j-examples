@@ -21,16 +21,22 @@ package org.nd4j.examples.samediff.quickstart.training;
 
 import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.SDVariable;
+import org.nd4j.autodiff.samediff.TrainingConfig;
 import org.nd4j.autodiff.samediff.TransferLearning;
 import org.nd4j.autodiff.samediff.config.*;
 import org.nd4j.autodiff.samediff.peft.PeftModel;
 import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.dataset.DataSet;
+import org.nd4j.linalg.dataset.adapter.SingletonDataSetIterator;
 import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.linalg.ops.transforms.Transforms;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -319,6 +325,49 @@ public class TransferLearningConfigExample {
         log.info("    peftModel.enableAdapter()    - re-enable adapter for inference");
         log.info("    peftModel.getAdapters()      - map of named adapters (multi-adapter)");
         log.info("    peftModel.getMergedWeight(v) - get effective weight W = W0 + BA for variable v");
+
+        // =====================================================================
+        // 8. Live Execution — Frozen Backbone Fine-Tuning & LoRA Merge
+        // =====================================================================
+        log.info("=== 8. Live Execution (Frozen Backbone Fine-Tuning & LoRA Merge) ===");
+        Nd4j.getRandom().setSeed(42);
+        SameDiff ftSource = buildSimpleModel();
+        SameDiff frozenFt = new TransferLearning.Builder(ftSource)
+                .fineTuneConfiguration(
+                        FineTuneConfiguration.builder()
+                                .updater(new Adam(1e-2))
+                                .freeze("w1", "b1")
+                                .build()
+                )
+                .build();
+
+        frozenFt.setTrainingConfig(TrainingConfig.builder()
+                .updater(new Adam(1e-2))
+                .dataSetFeatureMapping("input")
+                .dataSetLabelMapping("label")
+                .build());
+
+        INDArray w1Before = frozenFt.getVariable("w1").getArr().dup();
+        INDArray w2Before = frozenFt.getVariable("w2").getArr().dup();
+
+        INDArray x = Nd4j.randn(DataType.FLOAT, 8, 64);
+        INDArray y = Nd4j.zeros(DataType.FLOAT, 8, 10);
+        for (int i = 0; i < 8; i++) {
+            y.putScalar(new int[]{i, i % 10}, 1.0f);
+        }
+        frozenFt.fit(new SingletonDataSetIterator(new DataSet(x, y)), 3);
+
+        double w1Delta = Transforms.abs(frozenFt.getVariable("w1").getArr().sub(w1Before)).maxNumber().doubleValue();
+        double w2Delta = Transforms.abs(frozenFt.getVariable("w2").getArr().sub(w2Before)).maxNumber().doubleValue();
+        log.info("  After 3 epochs of frozen-backbone fine-tuning:");
+        log.info("    Frozen w1 max weight delta:    {} (expected 0.0)", String.format("%.2e", w1Delta));
+        log.info("    Trainable w2 max weight delta: {} (expected > 0)", String.format("%.2e", w2Delta));
+
+        INDArray loraOutBefore = peft.getModel().outputSingle(Collections.singletonMap("input", x), "output");
+        SameDiff mergedLora = peft.mergeAndUnload();
+        INDArray loraOutAfter = mergedLora.outputSingle(Collections.singletonMap("input", x), "output");
+        double mergeDiff = Transforms.abs(loraOutBefore.sub(loraOutAfter)).maxNumber().doubleValue();
+        log.info("  LoRA mergeAndUnload() output parity max diff: {}", String.format("%.2e", mergeDiff));
 
         log.info("**************** Transfer Learning Config Example finished ********************");
     }

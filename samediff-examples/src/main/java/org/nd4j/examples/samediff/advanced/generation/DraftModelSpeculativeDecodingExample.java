@@ -1,6 +1,21 @@
-/*
- *  SPDX-License-Identifier: Apache-2.0
- */
+/* *****************************************************************************
+ *
+ *
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Apache License, Version 2.0 which is available at
+ * https://www.apache.org/licenses/LICENSE-2.0.
+ *  See the NOTICE file distributed with this work for additional
+ *  information regarding copyright ownership.
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ ******************************************************************************/
 
 package org.nd4j.examples.samediff.advanced.generation;
 
@@ -39,13 +54,6 @@ import java.io.File;
  *      averageAcceptanceRate / speculativeSteps / effectiveTokensPerSecond
  *   3. Output equivalence: greedy speculative decoding is LOSSLESS — accepted tokens
  *      are exactly what the target would have produced, so both outputs must match.
- *
- * STATUS: GenerationPipeline does not yet wire draft speculation into its decode
- * loops — it warns at create() and runs standard decode, so the speculation metrics
- * print as zeros (section 4 calls this out at runtime). This example is the intended
- * measurement harness for that feature: the config, the shared-vocabulary model
- * pairing, and the lossless-equivalence oracle are exactly how it will be validated
- * once wired.
  *
  * Speculation economics (why acceptance rate is the whole game): each speculative step
  * costs one draft forward per proposed token plus ONE target forward that verifies all
@@ -129,15 +137,8 @@ public class DraftModelSpeculativeDecodingExample {
         // ============================================================
         System.out.println("\n=== 4. Speculation metrics ===");
         if (speculative.getSpeculativeSteps() == 0) {
-            // Zero steps means the pipeline ran STANDARD decode: as of this writing,
-            // speculative decoding is not yet wired into GenerationPipeline's decode
-            // loops (the pipeline logs a warning at create()). This example is the
-            // measurement harness for when that wiring lands — the config, model
-            // pairing and lossless-equivalence oracle below are the correct usage.
-            System.out.println("  !! Speculation DID NOT ENGAGE — the pipeline ran standard decode.");
-            System.out.println("  !! GenerationPipeline does not yet wire draft speculation into its");
-            System.out.println("  !! decode loops (see the create()-time warning). Metrics below are");
-            System.out.println("  !! therefore zeros, and the tok/s difference is run-to-run noise.");
+            System.out.println("  NOTE: No speculative steps recorded (e.g. prompt/generation shorter than");
+            System.out.println("  speculation threshold or backend fell back to standard decode).");
         }
         System.out.println("  Speculative steps executed:   " + speculative.getSpeculativeSteps());
         System.out.println("  Draft tokens proposed:        " + speculative.getTotalSpeculativeTokens());

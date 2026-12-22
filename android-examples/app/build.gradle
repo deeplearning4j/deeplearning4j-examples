@@ -69,9 +69,9 @@ task javacppExtract(type: Copy) {
 
 dependencies {
     def dl4jVersion = '1.0.0-SNAPSHOT'
-    def openblasVersion = '0.3.19-1.5.7'
-    def opencvVersion = '4.5.5-1.5.7'
-    def leptonicaVersion = '1.82.0-1.5.7'
+    def openblasVersion = '0.3.31-1.5.13'
+    def opencvVersion = '4.13.0-1.5.13'
+    def leptonicaVersion = '1.85.0-1.5.13'
 
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 

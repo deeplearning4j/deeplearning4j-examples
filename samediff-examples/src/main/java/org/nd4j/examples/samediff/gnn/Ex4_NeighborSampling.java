@@ -26,7 +26,9 @@ import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.api.ops.impl.graph.GraphSampler;
 import org.nd4j.linalg.api.ops.impl.graph.GraphSampler.SampledSubgraph;
 import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.linalg.indexing.NDArrayIndex;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -87,13 +89,13 @@ public class Ex4_NeighborSampling {
 
             SDVariable emb = sd.gnn().sageMean(X, W, null, colIdx, rowPtr, sg.numNodes(), sg.numNodes());
             INDArray seedEmb = emb.eval().get(
-                    org.nd4j.linalg.indexing.NDArrayIndex.interval(0, sg.numSeeds),
-                    org.nd4j.linalg.indexing.NDArrayIndex.all());
+                    NDArrayIndex.interval(0, sg.numSeeds),
+                    NDArrayIndex.all());
 
             System.out.printf("batch %d: %d seeds -> sampled sub-graph of %d nodes / %d edges; "
                             + "seed embeddings shape %s%n",
                     b++, sg.numSeeds, sg.numNodes(), sg.numEdges(),
-                    java.util.Arrays.toString(seedEmb.shape()));
+                    Arrays.toString(seedEmb.shape()));
         }
         System.out.println("\nEach seed's embedding is computed from only its sampled neighbourhood — "
                 + "so memory/compute scale with the batch, not the whole graph.");

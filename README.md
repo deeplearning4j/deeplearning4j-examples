@@ -27,10 +27,10 @@
 The **Eclipse Deeplearning4J** (DL4J) ecosystem is a set of projects intended to support all the needs of a JVM-based deep learning application. This means starting with the raw data, loading and preprocessing it from wherever and whatever format it is in to building and tuning a wide variety of simple and complex deep learning networks.
 
 The DL4J stack comprises of:
-- **DL4J**: High level API to build MultiLayerNetworks and ComputationGraphs with a variety of layers, including custom ones. Supports importing Keras models from h5, including tf.keras models and distributed training on Apache Spark
-- **ND4J**: General purpose linear algebra library with over 500 mathematical, linear algebra and deep learning operations. Based on the highly-optimized C++ codebase LibND4J that provides CPU (AVX2/512) and GPU (CUDA) support via OpenBLAS, OneDNN (MKL-DNN), cuDNN, cuBLAS, etc
-- **SameDiff**: Automatic differentiation / deep learning framework using graph-based (define then run) execution. Supports importing TensorFlow and ONNX models. New in 1.0.0: LLM, VLM, and audio pipeline modules for running large language models, vision-language models, and audio models on the JVM
-- **DataVec**: ETL for machine learning data in a wide variety of formats and files (HDFS, Spark, Images, Video, Audio, CSV, Excel etc)
+- **SameDiff & DSP (Primary API)**: Automatic differentiation and compiled graph framework (Dynamic Shape Plans) powering custom neural networks, model import (GGUF, SafeTensors, TorchScript, ONNX, TensorFlow), and the LLM, VLM, audio (STT/TTS), and diffusion modules
+- **ND4J**: General purpose linear algebra library with over 500 mathematical, linear algebra and deep learning operations. Based on the C++ codebase LibND4J providing CPU (AVX2/512/NEON), CUDA, cross-vendor Vulkan, Metal, ZLUDA/ROCm, TPU, and Hexagon acceleration
+- **DL4J (Classic Layer API)**: High-level declarative API (`MultiLayerNetwork` and `ComputationGraph`) with built-in layers and Keras H5 import, with one-line conversion to SameDiff (`toSameDiff()`)
+- **DataVec**: Local ETL for machine learning data in a wide variety of formats and files (CSV, Images, Video, Audio, Excel, Arrow, etc.)
 - **OmniHub**: Model hub for downloading and managing pretrained models from the DL4J zoo and HuggingFace Hub (GGUF, SafeTensors, TorchScript formats)
 
 ## Prerequisites
@@ -80,9 +80,28 @@ cd dl4j-examples && mvn exec:java -Dexec.mainClass="org.deeplearning4j.examples.
 cd dl4j-examples && mvn clean install -Dnd4j.backend=nd4j-cuda-12.9-platform
 ```
 
-## GPU / CPU Backend Switching
+## Hardware Backend Switching (CPU, CUDA, Vulkan, Metal, Level Zero, ZLUDA, TPU, Hexagon)
 
-Every module's pom.xml declares `<nd4j.backend>nd4j-native</nd4j.backend>` (CPU). To use CUDA, change this property to `nd4j-cuda-12.9-platform` either in the pom.xml or via `-Dnd4j.backend=nd4j-cuda-12.9-platform` on the command line.
+Every module's `pom.xml` declares `<nd4j.backend>nd4j-native</nd4j.backend>` (CPU) by default. To target another hardware accelerator, change `nd4j.backend` in `pom.xml` or pass `-Dnd4j.backend=<artifactId>` on the command line:
+
+| Artifact ID (`-Dnd4j.backend=...`) | Hardware Target | Published OS / Arch Lanes |
+|---|---|---|
+| `nd4j-native` (default) / `nd4j-native-platform` | CPU (x86_64 / ARM64 — OpenBLAS, oneDNN, ArmCompute, OpenVINO, Triton CPU, Accelerate/MLX) | `linux-x86_64` (+ AlmaLinux 8 `-compat`), `linux-arm64`, `windows-x86_64`, `macos-arm64`, `android-arm64`, `android-x86_64` |
+| `nd4j-cuda-12.9-platform` (also `12.6`, `13.1`) | NVIDIA CUDA GPUs (cuBLAS, cuDNN 9.10, CUDA Graphs, Triton/NVRTC/PTX) | `linux-x86_64`, `windows-x86_64` (`12.6`/`12.9`/`13.1`); `linux-arm64` (`13.1` Grace Hopper / Jetson) |
+| `nd4j-vulkan-platform` *(meta-backend)* | **Cross-vendor Vulkan GPUs**: NVIDIA (no CUDA toolkit), AMD (RADV/AMDVLK), Intel (ANV), **Broadcom VideoCore V3D 4.2+** (Raspberry Pi 4B/5), Qualcomm Adreno / ARM Mali / Tensor, Apple MoltenVK | `linux-x86_64`, `linux-arm64`, `windows-x86_64`, `android-arm64` (base); `linux-x86_64`, `linux-arm64` (`-mlir-compile`) |
+| `nd4j-metal` | Apple Silicon Metal GPUs (Metal ICB + MLX) | `macosx-arm64` |
+| `nd4j-levelzero-platform` | Intel Arc / Xe GPUs via oneAPI Level Zero | `linux-x86_64`, `windows-x86_64` |
+| `nd4j-zluda-12.9-platform` | AMD ROCm GPUs via ZLUDA (ROCm `6.2.4`, `7.2.4`, `10.0.0`; MIOpen/Triton) | `linux-x86_64`, `windows-x86_64` |
+| `nd4j-tpu` | Google Cloud TPU (PJRT / StableHLO) | `linux-x86_64` |
+| `nd4j-hexagon` | Qualcomm Hexagon NPU (HVX / QNN) | `linux-x86_64` toolchain / `android-arm64` runtime |
+
+> **Vulkan as a meta-backend:** `nd4j-vulkan-platform` dispatches portable SPIR-V compute shaders through the host Vulkan loader, so a single artifact runs across NVIDIA, AMD, Intel, Broadcom V3D (Raspberry Pi 4B/5), mobile GPUs (Adreno/Mali/Tensor), and MoltenVK without vendor-specific SDKs. Use vendor-native backends (`nd4j-cuda-*`, `nd4j-zluda-12.9-platform`, `nd4j-metal`, `nd4j-levelzero-platform`) when you want peak vendor library integration (cuDNN/MIOpen/Metal ICB).
+
+```bash
+# Example: run samediff-examples on Vulkan (AMD/Intel/NVIDIA/Broadcom V3D) or Apple Metal
+cd samediff-examples && mvn test -Dnd4j.backend=nd4j-vulkan-platform
+cd samediff-examples && mvn test -Dnd4j.backend=nd4j-metal
+```
 
 ---
 
@@ -209,24 +228,43 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 - [CustomListenerExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/CustomListenerExample.java) -- Custom training listener
 - [GraphOptimizerExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/GraphOptimizerExample.java) -- **NEW** SameDiff graph optimization passes
 
+#### Quickstart: Graph Neural Networks & Graph Analytics (NEW)
+
+- [Ex1_GcnNodeClassification](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex1_GcnNodeClassification.java) -- **NEW** GCN node classification with `sd.gnn().gcnConv`
+- [Ex2_GraphClassification](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex2_GraphClassification.java) -- **NEW** Graph-level classification with GIN + global pooling
+- [Ex3_LinkPrediction](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex3_LinkPrediction.java) -- **NEW** VGAE link prediction (GCN encoder + inner-product decoder)
+- [Ex4_NeighborSampling](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex4_NeighborSampling.java) -- **NEW** Mini-batch GraphSAGE with multi-hop neighbour sampling
+- [Ex5_GnnLayerGallery](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex5_GnnLayerGallery.java) -- **NEW** Gallery of `sd.gnn()` conv layers (GCN, GATv2, SAGE, GIN, Cheb, PNA, GCNII)
+- [Ex6_KnowledgeGraphCompletion](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex6_KnowledgeGraphCompletion.java) -- **NEW** KG completion with DistMult + negative sampling + MRR/Hits@K
+- [Ex7_GraphAnalytics](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex7_GraphAnalytics.java) -- **NEW** Personalized PageRank, label propagation, Correct & Smooth, six link-prediction heuristics
+- [Ex8_GraphConstruction](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex8_GraphConstruction.java) -- **NEW** kNN graph construction from tabular features, then GCN vs a no-graph baseline
+- [Ex9_SelfSupervisedGnn](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex9_SelfSupervisedGnn.java) -- **NEW** GRACE self-supervised pretraining + frozen-encoder linear probe
+- [Ex10_KgeScorerComparison](samediff-examples/src/main/java/org/nd4j/examples/samediff/gnn/Ex10_KgeScorerComparison.java) -- **NEW** TransE vs RotatE vs ComplEx vs TuckER, ranked with MRR/Hits@K
+
 #### Quickstart: LLM / Text Generation (NEW)
 
 - [QwenTextGenerationExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/llm/QwenTextGenerationExample.java) -- **NEW** Full Qwen LLM pipeline: download GGUF, import to SameDiff, tokenize, generate text with sampling strategies and chat templates
 - [GGMLImportExportExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/llm/GGMLImportExportExample.java) -- **NEW** GGML/GGUF format detection, import, export, quantization/dequantization
+- [StructuredExtractionExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/llm/StructuredExtractionExample.java) -- **NEW** Entity/attribute JSON extraction from free text with the specialized LFM2-350M-Extract model
 
 #### Quickstart: Pipeline (NEW)
 
 - [AutoModelExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/AutoModelExample.java) -- **NEW** AutoModel.fromPretrained() for GGUF/SafeTensors/ONNX/SDZ model loading, LoadConfig, OmniHub integration
 - [TokenizerExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/TokenizerExample.java) -- **NEW** HuggingFaceTokenizer: encode/decode, batch encoding, vocab operations, chat template formatting
+- [SentenceEmbeddingsExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/SentenceEmbeddingsExample.java) -- **NEW** Text embeddings + semantic search with BGE-small (ONNX import, CLS pooling, cosine top-k) — the retrieval half of RAG
+- [MultiModelPipelineExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/MultiModelPipelineExample.java) -- **NEW** Multi-stage LLM pipeline orchestration (`ModelType`, `PipelineStage`, `MultiModelPipelineConfig`) and cross-document `EntityStore` resolution (person, organization, location strategies)
+- [DiffusionGenerationExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/DiffusionGenerationExample.java) -- **NEW** Diffusion & flow-matching media generation: `NoiseSchedulerFactory` (DDIM, EulerDiscrete, FlowMatchEuler), `SameDiffImageGenerator` (PNG), and `SameDiffVideoGenerator` (MJPEG `.avi`)
 
 #### Quickstart: Vision-Language Models (NEW)
 
 - [SmolDoclingVLMExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/SmolDoclingVLMExample.java) -- **NEW** SmolDocling 256M VLM for document understanding (OCR, table extraction, markdown conversion)
 - [VideoVLMExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VideoVLMExample.java) -- **NEW** Video VLM preprocessing pipeline (frame extraction, temporal sampling)
+- [VlmTrainingAndEvalExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmTrainingAndEvalExample.java) -- **NEW** VLM fine-tuning (`ImageTiler`, `VlmFineTuneConfig`, `VlmTrainingPipeline` encoder freeze + LoRA + merge) and benchmarks (DocVQA/ANLS, ChartQA/RelaxedAccuracy, TextVQA, POPE)
 
 #### Quickstart: Audio (NEW)
 
 - [WhisperSpeechToTextExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/WhisperSpeechToTextExample.java) -- **NEW** OpenAI Whisper speech-to-text: model download, transcription, mel spectrogram, audio preprocessing
+- [TtsSpeechSynthesisExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsSpeechSynthesisExample.java) -- **NEW** Kokoro & Piper TTS inference: streaming audio chunks, WAV export, voice style blending, `PronunciationReplacer`, and `AudioResampler`
 - [TtsTrainingPipelineExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsTrainingPipelineExample.java) -- **NEW** Text-to-speech training pipeline
 
 #### Quickstart: SameDiff Operations (NEW)
@@ -242,9 +280,15 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 - [SignalMathBitwiseOpsExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/operations/SignalMathBitwiseOpsExample.java) -- **NEW** Signal processing, math, bitwise, and random operations
 - [TransformerOpsAdvancedExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/operations/TransformerOpsAdvancedExample.java) -- **NEW** FlashAttention, GQA, RoPE, Fused RoPE, LLaMA-style transformer block
 - [MoEAndSSMOpsExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/operations/MoEAndSSMOpsExample.java) -- **NEW** Mixture of Experts and Mamba-2 SSM ops
+- [SparseOpsExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/operations/SparseOpsExample.java) -- **NEW** sd.sparse() -- CSR/COO/CSC/BSR, SpMV/SpMM/SpGEMM, sparse attention (SDDMM + row softmax), Laplacians, differentiable end-to-end
 
 #### Quickstart: Training & Fine-Tuning (NEW)
 
+- [HuggingFaceGgufFullFineTuneExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufFullFineTuneExample.java) -- **NEW** HuggingFace download -> GGUF import -> SameDiff output read, then a compact full fine-tune probe with before/after loss and probability output
+- [HuggingFaceGgufLoRAFineTuneExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufLoRAFineTuneExample.java) -- **NEW** LoRA PEFT on the HF GGUF ingestion path, with adapter training, decoded generated text, and merged-output verification
+- [HuggingFaceGgufQLoRAFineTuneExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufQLoRAFineTuneExample.java) -- **NEW** QLoRA PEFT with 4-bit NF4/double-quant configuration, before/after output reads, decoded generated text, and merged-adapter verification
+- [HuggingFaceGgufDistillationExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/HuggingFaceGgufDistillationExample.java) -- **NEW** Teacher-to-student knowledge distillation on the HF GGUF ingestion path with cached teacher logits and `DistillationKLLoss`
+- See also [POST_TRAINING.md](samediff-examples/POST_TRAINING.md) for a guide to choosing between SFT, DPO, ORPO, SimPO, KTO, PPO, and GRPO.
 - [SFTLoRATrainingConfigExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/SFTLoRATrainingConfigExample.java) -- **NEW** SFT, LoRA, GRPO, DPO, and mixed precision training configs
 - [AdvancedPEFTConfigExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/AdvancedPEFTConfigExample.java) -- **NEW** Advanced PEFT (Parameter-Efficient Fine-Tuning) configurations
 - [SpecializedPEFTConfigExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/quickstart/training/SpecializedPEFTConfigExample.java) -- **NEW** Specialized PEFT methods
@@ -265,13 +309,21 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 - [DSPAdvancedExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPAdvancedExample.java) -- **NEW** Advanced DSP API
 - [DSPBackendsAndKernelSelectionExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPBackendsAndKernelSelectionExample.java) -- **NEW** DSP backends, kernel selection, graph execution modes
 - [DSPDiskCacheAndTritonExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPDiskCacheAndTritonExample.java) -- **NEW** Disk cache and Triton compilation cache
+- [DSPModesAndCachingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPModesAndCachingExample.java) -- **NEW** Side-by-side live DSP mode benchmark/accuracy matrix (`GraphExecutionMode`, `DspCompilationMode`) and end-to-end DSP caching (`DspPlanDiskCache` cold→warm→invalidate, shape-keyed plan cache, replay cache telemetry, unified `DiskCaches` report/purge)
 - [DSPDiagnosticsAndDebuggingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPDiagnosticsAndDebuggingExample.java) -- **NEW** Diagnostics, debugging, plan introspection
 
 #### Advanced: LLM Generation Pipeline (NEW)
 
 - [LLMGenerationPipelineExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/LLMGenerationPipelineExample.java) -- **NEW** Complete API reference for GenerationPipeline, SamplingConfig, KV cache, streaming generation
+- [GenerationSessionContinuationExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/GenerationSessionContinuationExample.java) -- **NEW** Resumable multi-turn / chunked decoding via `GenerationSession` with retained KV cache
+- [DraftModelSpeculativeDecodingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/DraftModelSpeculativeDecodingExample.java) -- **NEW** End-to-end draft-model speculative decoding (SmolLM2-135M draft + SmolLM2-1.7B target) with acceptance metrics and lossless verification
+- [MtpSpeculativeDecodingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/MtpSpeculativeDecodingExample.java) -- **NEW** Multi-Token Prediction (MTP) speculative decoding using a model's bundled predictor head
 - [SpeculativeDecodingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/SpeculativeDecodingExample.java) -- **NEW** Speculative decoding: NgramSpeculator, DraftModelSpeculator, acceptance rate tuning
 - [ContinuousBatchingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/ContinuousBatchingExample.java) -- **NEW** Continuous batching: ContinuousBatchScheduler, ChunkedPrefillEngine, slot management
+- [ConstrainedJsonAndToolCallingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/ConstrainedJsonAndToolCallingExample.java) -- **NEW** Structured output & tool calling: `JsonSchemaConstraint`, `ConstraintMasker`, `ToolCallConstraint`, `ToolCallParser`, `ToolSchemaValidator`, and `FamilyChatTemplates`
+- [KVCacheManagementExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/KVCacheManagementExample.java) -- **NEW** Advanced KV cache subsystems: `PagedKVCache` (prefix sharing, rollback, INT8 active quantization), `RadixPrefixCache`, `TurboQuantCodebook`, StreamingLLM/H2O eviction policies, `KVCacheCheckpointManager`, and `MLAKVCache`
+- [MultiLoraServingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/MultiLoraServingExample.java) -- **NEW** Multi-tenant LoRA serving: mixed-rank `MultiLoraAdapterRegistry`, zero-pad segmented `MultiLoraSgmv`, and `ContinuousBatchConfig` / `ContinuousBatchScheduler`
+- [SamplingStrategiesExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/generation/SamplingStrategiesExample.java) -- **NEW** All sampling knobs on one loaded model: greedy, temperature/top-k/top-p, min-p, typical-p, XTC, penalty families, llama.cpp defaults
 
 #### Advanced: LLM Evaluation (NEW)
 
@@ -291,6 +343,7 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 
 - [OnnxImportLoad](onnx-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/onnx/OnnxImportLoad.java) -- Import an ONNX model into SameDiff
 - [OnnxImportSave](onnx-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/onnx/OnnxImportSave.java) -- Import and save an ONNX model
+- [OnnxRuntimeRunnerExample](onnx-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/onnx/OnnxRuntimeRunnerExample.java) -- **NEW** Run an ONNX model natively via `OnnxRuntimeRunner` (`nd4j-onnxruntime`), import into SameDiff, and verify `0.00e+00` numerical parity
 - [ImageProcessUtils](onnx-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/onnx/ImageProcessUtils.java) -- Image preprocessing utilities for inference
 
 #### OmniHub & Multi-Format Import (NEW)
@@ -303,6 +356,15 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 
 ---
 
+### [sdx-runtime-examples](sdx-runtime-examples/) -- SDX Self-Contained Runtime (NEW)
+
+Deploy compiled SameDiff models (`.sdz`) with the standalone SDX runtime -- no JVM required at inference time (ADR 0073/0074). Full conformance/end-to-end suites (Java, Python, Rust, Kotlin, Swift, C#, Node.js, React Native, REST/gRPC serving) moved into the main `deeplearning4j` repository under `nd4j/sdx-runtime-examples` (opt-in profile `-Psdx`). This repository retains minimal quickstarts and the browser WebAssembly demo:
+
+- [java](sdx-runtime-examples/java/BasicUsage.java), [python](sdx-runtime-examples/python/basic_usage.py), [rust](sdx-runtime-examples/rust/basic_usage.rs), [kotlin](sdx-runtime-examples/kotlin/BasicUsage.kt), [swift](sdx-runtime-examples/swift/BasicUsage.swift), [csharp](sdx-runtime-examples/csharp/BasicUsage.cs) -- **NEW** Minimal `BasicUsage` quickstarts for six languages
+- [typescript/wasm](sdx-runtime-examples/typescript/wasm/) -- **NEW** Browser WebAssembly wrapper and end-to-end demo
+
+---
+
 ### [nd4j-ndarray-examples](nd4j-ndarray-examples/) -- ND4J NDArray Operations
 
 #### Quickstart
@@ -311,6 +373,7 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 
 #### Advanced
 
+- [GpuDeviceFailoverExample](nd4j-ndarray-examples/src/main/java/org/nd4j/examples/advanced/devicemanagement/GpuDeviceFailoverExample.java) -- **NEW** Multi-device memory management, routing policies, and OOM failover via `DeviceMemoryManager`
 - [MultiClassLogitExample](nd4j-ndarray-examples/src/main/java/org/nd4j/examples/advanced/lowlevelmodeling/MultiClassLogitExample.java) -- Multiclass logistic regression from scratch
 - [WorkspacesExample](nd4j-ndarray-examples/src/main/java/org/nd4j/examples/advanced/memoryoptimization/WorkspacesExample.java) -- Memory management with workspaces
 - [Nd4jEx11-14](nd4j-ndarray-examples/src/main/java/org/nd4j/examples/advanced/operations/) -- BLAS AXPY, large matrices, serialization, normalizers
@@ -332,18 +395,21 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 - [MNISTMLP](tensorflow-keras-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/tf/quickstart/MNISTMLP.java) -- Import a frozen TF model
 - [BostonHousingPricesModel](tensorflow-keras-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/tf/quickstart/BostonHousingPricesModel.java) -- Basic TF import
 - [ModifyMNISTMLP](tensorflow-keras-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/tf/quickstart/ModifyMNISTMLP.java) -- Import, modify graph, execute dynamically
+- [TensorFlowLiteRunnerExample](tensorflow-keras-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/tf/quickstart/TensorFlowLiteRunnerExample.java) -- **NEW** Run a `.tflite` FlatBuffer model natively via `TensorFlowLiteRunner` (`nd4j-tensorflow-lite`)
 - [TFGraphRunnerExample](tensorflow-keras-import-examples/src/main/java/org/deeplearning4j/modelimportexamples/tf/advanced/tfgraphrunnerinjava/TFGraphRunnerExample.java) -- Run a TensorFlow graph from Java
 
 ---
 
-### [dl4j-distributed-training-examples](dl4j-distributed-training-examples/) -- Distributed Training on Spark
+### [dl4j-distributed-training-examples](dl4j-distributed-training-examples/) -- Distributed Training on Spark (Legacy)
+
+> **Note:** Apache Spark modules (`dl4j-spark`, `dl4j-spark-parameterserver`) were removed in DL4J `1.0.0-rewrite`. These examples are retained for historical reference only and are excluded from CI.
 
 - [Tiny ImageNet](dl4j-distributed-training-examples/src/main/java/org/deeplearning4j/distributedtrainingexamples/tinyimagenet/) -- Train a CNN on Tiny ImageNet, local and Spark versions
 - [Patent Classification](dl4j-distributed-training-examples/src/main/java/org/deeplearning4j/distributedtrainingexamples/patent/) -- Document classification on ~500GB raw text, demonstrates near-linear scaling
 
 ---
 
-### [data-pipeline-examples](data-pipeline-examples/) -- DataVec ETL Pipelines
+### [data-pipeline-examples](data-pipeline-examples/) -- DataVec ETL Pipelines (Local)
 
 #### Loading Data
 
@@ -356,9 +422,9 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 
 #### Transforming & Analyzing Data
 
-- [IrisCSVTransform](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/IrisCSVTransform.java) -- Schema and TransformProcess basics
-- [CSVMixedDataTypesLocal](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/CSVMixedDataTypesLocal.java) -- Column removal, filtering, invalid value replacement, datetime parsing
-- [CSVMixedDataTypes](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/CSVMixedDataTypes.java) -- Same as above with Apache Spark
+- [IrisCSVTransform](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/IrisCSVTransform.java) -- Schema and TransformProcess basics (`LocalTransformExecutor`)
+- [CSVMixedDataTypesLocal](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/CSVMixedDataTypesLocal.java) -- Column removal, filtering, invalid value replacement, datetime parsing (writes CSV output)
+- [CSVMixedDataTypes](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/CSVMixedDataTypes.java) -- Same preprocessing pipeline executed in-memory via `LocalTransformExecutor`
 - [PrintSchemasAtEachStep](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/debugging/PrintSchemasAtEachStep.java) -- Debug transform pipelines
 - [IrisAnalysis](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/analysis/IrisAnalysis.java) -- Dataset analysis as HTML
 - [JoinExample](data-pipeline-examples/src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/JoinExample.java) -- Dataset joins
@@ -381,7 +447,16 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 
 ### [mvn-project-template](mvn-project-template/) -- Starter Template
 
-- [LeNetMNIST](mvn-project-template/src/main/java/org/deeplearning4j/examples/sample/LeNetMNIST.java) -- Clean-slate project template with a basic LeNet example
+- [SameDiffQuickstart](mvn-project-template/src/main/java/org/deeplearning4j/examples/sample/SameDiffQuickstart.java) -- **Primary starter:** minimal SameDiff + DSP MLP training & inference template (`nd4j-api` + pluggable backend)
+- [LeNetMNIST](mvn-project-template/src/main/java/org/deeplearning4j/examples/sample/LeNetMNIST.java) -- Classic `MultiLayerNetwork` LeNet example
+
+---
+
+### [graalvm-native-image-example](graalvm-native-image-example/) -- GraalVM Native Image (NEW)
+
+Compile an ND4J/SameDiff inference app to a single native binary with GraalVM `native-image` (ADR 0099). The `native` Maven profile wires up the framework's bundled `META-INF/native-image` metadata (run-time class initialization, JNI resource config); `build-native.sh` checks prerequisites. Runs on the stock JVM too.
+
+- [NativeImageInferenceExample](graalvm-native-image-example/src/main/java/org/nd4j/examples/graalvm/NativeImageInferenceExample.java) -- **NEW** Eager ops + a SameDiff MLP forward pass: the workload compiled into the binary
 
 ---
 

@@ -73,7 +73,7 @@ import java.util.List;
  *
  * Run with:
  *   cd samediff-examples
- *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.WhisperSpeechToTextExample"
+ *   mvn exec:java -Dexec.mainClass="org.nd4j.examples.samediff.quickstart.modeling.audio.WhisperSpeechToTextExample"
  *
  * For GPU acceleration, use the nd4j-cuda backend:
  *   mvn exec:java -Dexec.mainClass="..." -Dnd4j.backend=nd4j-cuda-12.9-platform

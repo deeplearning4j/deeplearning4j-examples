@@ -92,6 +92,7 @@ npm run start:mock
 npm start
 ```
 
-Browser demo: after `npm run build` (and a real wasm build), serve this
-directory and open `index.html` — it fetches `../../models/mlp.sdz`, writes it
-into MEMFS, and renders the same walkthrough.
+Browser demo: after `npm run build` (and a real wasm build), extract `mlp.sdz` from the
+main repository's `sdx-runtime-examples-fixture` JAR into `../../models/mlp.sdz`, serve this
+directory, and open `index.html` — it fetches `../../models/mlp.sdz`, writes it into MEMFS,
+and renders the same walkthrough.

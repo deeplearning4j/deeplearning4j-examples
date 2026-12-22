@@ -19,29 +19,27 @@
 
 package org.deeplearning4j.datapipelineexamples.transform.basic;
 
-import org.apache.spark.SparkConf;
-import org.apache.spark.api.java.JavaRDD;
-import org.apache.spark.api.java.JavaSparkContext;
 import org.datavec.api.records.reader.RecordReader;
 import org.datavec.api.records.reader.impl.csv.CSVRecordReader;
+import org.datavec.api.split.FileSplit;
 import org.datavec.api.transform.join.Join;
 import org.datavec.api.transform.schema.Schema;
 import org.datavec.api.writable.Writable;
+import org.datavec.local.transforms.LocalTransformExecutor;
 import org.deeplearning4j.datapipelineexamples.utils.DownloaderUtility;
-import org.datavec.spark.transform.SparkTransformExecutor;
-import org.datavec.spark.transform.misc.StringToWritablesFunction;
 import org.joda.time.DateTimeZone;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * This example shows how to perform joins in DataVec
- * Joins are analogous to join operations in databases/SQL: data from multiple sources are combined together, based
- * on some common key that appears in both sources.
+ * This example shows how to perform SQL-style joins in DataVec using
+ * {@link LocalTransformExecutor#executeJoin}.
  *
- * This example loads data from two CSV files. It is some mock customer data
+ * <p>Loads mock customer information and customer purchase records from two CSV files
+ * and joins them by {@code customerID}.
  *
  * @author Alex Black
  */
@@ -49,19 +47,17 @@ public class JoinExample {
 
     public static String dataLocalPath;
 
-
     public static void main(String[] args) throws Exception {
 
         dataLocalPath = DownloaderUtility.JOINEXAMPLE.Download();
-        String customerInfoPath = new File(dataLocalPath,"CustomerInfo.csv").getAbsolutePath();
-        String purchaseInfoPath = new File(dataLocalPath,"CustomerPurchases.csv").getAbsolutePath();
+        File customerInfoFile = new File(dataLocalPath, "CustomerInfo.csv");
+        File purchaseInfoFile = new File(dataLocalPath, "CustomerPurchases.csv");
 
-        //First: Let's define our two data sets, and their schemas
-
+        // Define both schemas
         Schema customerInfoSchema = new Schema.Builder()
             .addColumnLong("customerID")
             .addColumnString("customerName")
-            .addColumnCategorical("customerCountry", Arrays.asList("USA","France","Japan","UK"))
+            .addColumnCategorical("customerCountry", Arrays.asList("USA", "France", "Japan", "UK"))
             .build();
 
         Schema customerPurchasesSchema = new Schema.Builder()
@@ -72,62 +68,52 @@ public class JoinExample {
             .addColumnDouble("unitPriceUSD")
             .build();
 
+        // Load both CSV datasets locally
+        List<List<Writable>> customerInfoList = readCsv(customerInfoFile);
+        List<List<Writable>> purchaseInfoList = readCsv(purchaseInfoFile);
 
-
-        //Spark Setup
-        SparkConf conf = new SparkConf();
-        conf.setMaster("local[*]");
-        conf.setAppName("DataVec Join Example");
-        JavaSparkContext sc = new JavaSparkContext(conf);
-
-        //Load the data:
-        RecordReader rr = new CSVRecordReader();
-        JavaRDD<List<Writable>> customerInfo = sc.textFile(customerInfoPath).map(new StringToWritablesFunction(rr));
-        JavaRDD<List<Writable>> purchaseInfo = sc.textFile(purchaseInfoPath).map(new StringToWritablesFunction(rr));
-            //Collect data for later printing
-        List<List<Writable>> customerInfoList = customerInfo.collect();
-        List<List<Writable>> purchaseInfoList = purchaseInfo.collect();
-
-        //Let's join these two data sets together, by customer ID
+        // Join the two datasets by customerID
         Join join = new Join.Builder(Join.JoinType.Inner)
             .setJoinColumns("customerID")
             .setSchemas(customerInfoSchema, customerPurchasesSchema)
             .build();
 
-        JavaRDD<List<Writable>> joinedData = SparkTransformExecutor.executeJoin(join, customerInfo, purchaseInfo);
-        List<List<Writable>> joinedDataList = joinedData.collect();
+        List<List<Writable>> joinedDataList = LocalTransformExecutor.executeJoin(
+            join, customerInfoList, purchaseInfoList);
 
-        //Stop spark, and wait a second for it to stop logging to console
-        sc.stop();
-        Thread.sleep(2000);
-
-
-        //Print the original data
+        // Print the original data
         System.out.println("\n\n----- Customer Information -----");
-        System.out.println("Source file: " + customerInfoPath);
+        System.out.println("Source file: " + customerInfoFile.getAbsolutePath());
         System.out.println(customerInfoSchema);
         System.out.println("Customer Information Data:");
-        for(List<Writable> line : customerInfoList){
+        for (List<Writable> line : customerInfoList) {
             System.out.println(line);
         }
-
 
         System.out.println("\n\n----- Purchase Information -----");
-        System.out.println("Source file: " + purchaseInfoPath);
+        System.out.println("Source file: " + purchaseInfoFile.getAbsolutePath());
         System.out.println(customerPurchasesSchema);
         System.out.println("Purchase Information Data:");
-        for(List<Writable> line : purchaseInfoList){
+        for (List<Writable> line : purchaseInfoList) {
             System.out.println(line);
         }
 
-
-        //Print the joined data
+        // Print the joined data
         System.out.println("\n\n----- Joined Data -----");
         System.out.println(join.getOutputSchema());
         System.out.println("Joined Data:");
-        for(List<Writable> line : joinedDataList){
+        for (List<Writable> line : joinedDataList) {
             System.out.println(line);
         }
     }
 
+    private static List<List<Writable>> readCsv(File file) throws Exception {
+        RecordReader rr = new CSVRecordReader();
+        rr.initialize(new FileSplit(file));
+        List<List<Writable>> records = new ArrayList<>();
+        while (rr.hasNext()) {
+            records.add(rr.next());
+        }
+        return records;
+    }
 }

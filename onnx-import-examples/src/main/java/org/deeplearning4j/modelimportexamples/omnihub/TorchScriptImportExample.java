@@ -19,124 +19,152 @@
 
 package org.deeplearning4j.modelimportexamples.omnihub;
 
+import org.nd4j.autodiff.samediff.SameDiff;
+import org.nd4j.linalg.api.buffer.DataType;
+import org.nd4j.linalg.api.ndarray.INDArray;
+import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.torchscript.TorchScriptModelImport;
+import org.nd4j.torchscript.architecture.ArchitectureRegistry;
+import org.nd4j.torchscript.architecture.VisionArchitecture;
+import org.nd4j.torchscript.convert.ConversionOptions;
+import org.nd4j.torchscript.convert.OpMappingRegistry;
+import org.nd4j.torchscript.format.TorchScriptFormat;
+import org.nd4j.torchscript.format.TorchScriptMetadata;
+import org.nd4j.torchscript.format.TorchScriptTensorInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * TorchScript Model Import Example.
+ * TorchScript &amp; PyTorch Weight Import Example.
  *
- * DL4J can import TorchScript models (.pt files created by torch.jit.script
- * or torch.jit.trace) and convert them to SameDiff computation graphs.
+ * <p>Demonstrates {@link TorchScriptModelImport} end to end:
+ * <ol>
+ *   <li>Format validation and detection ({@code isSupportedFile}, {@code detectFormat})</li>
+ *   <li>Metadata inspection without loading full weights ({@code inspectModel})</li>
+ *   <li>Importing into a runnable {@link SameDiff} computation graph ({@code importModel})</li>
+ *   <li>Running forward inference on the imported graph</li>
+ *   <li>Converting the model to DL4J's native {@code .sdz} archive ({@code convertToSDZ})</li>
+ * </ol>
  *
- * <h3>TorchScript Import API:</h3>
- * <pre>
- * // Basic import
- * SameDiff sd = TorchScriptModelImport.importModel("model.pt");
- *
- * // Import with options
- * SameDiff sd = TorchScriptModelImport.importModel(file, options);
- *
- * // Convert to SDZ format (for fast loading)
- * TorchScriptModelImport.convertToSDZ("model.pt", "model.sdz");
- *
- * // Inspect without loading weights
- * TorchScriptMetadata meta = TorchScriptModelImport.inspectModel("model.pt");
- *
- * // Format detection
- * TorchScriptFormat fmt = TorchScriptModelImport.detectFormat(file);
- * boolean ok = TorchScriptModelImport.isSupportedFile(file);
- * </pre>
- *
- * <h3>Supported Operations:</h3>
- * The importer handles standard PyTorch operations including:
- * - Linear layers (nn.Linear)
- * - Convolutions (nn.Conv1d/2d/3d)
- * - Normalization (nn.BatchNorm, nn.LayerNorm, nn.GroupNorm)
- * - Activations (ReLU, GELU, SiLU, Softmax, etc.)
- * - Pooling (MaxPool, AvgPool, AdaptiveAvgPool)
- * - Attention (nn.MultiheadAttention)
- * - Recurrent (nn.LSTM, nn.GRU)
- * - Elementwise ops, reshape, transpose, etc.
- *
- * <h3>Model Preparation (Python side):</h3>
- * <pre>
- * # Option 1: torch.jit.trace (for models without control flow)
- * traced_model = torch.jit.trace(model, example_inputs)
- * traced_model.save("model.pt")
- *
- * # Option 2: torch.jit.script (for models with control flow)
- * scripted_model = torch.jit.script(model)
- * scripted_model.save("model.pt")
- * </pre>
- *
- * <h3>Import Pipeline Comparison:</h3>
- * <pre>
- * Format        | Import Path                                  | Best For
- * --------------|----------------------------------------------|------------------
- * GGUF          | GGMLModelImport.importModel(file)            | Quantized LLMs
- * SafeTensors   | AutoModel.fromPretrained(dir)                | HuggingFace models
- * TorchScript   | TorchScriptModelImport.importModel(file)     | PyTorch models
- * ONNX          | SameDiff via samediff-import-onnx             | Cross-framework
- * Keras HDF5    | KerasModelImport.importKerasModelAndWeights() | Keras/TF models
- * SDZ           | SameDiff.load(file)                          | Native DL4J
- * </pre>
- *
- * NOTE: This example requires a TorchScript model file (.pt).
- * Create one in Python using torch.jit.trace or torch.jit.script.
+ * <p>Runs out of the box with a self-contained PyTorch-layout {@code .safetensors}
+ * 2-layer MLP (supported directly by {@link TorchScriptModelImport}), or pass your own
+ * TorchScript {@code .pt} / {@code .safetensors} file via CLI argument or
+ * {@code -Dexample.torchscript.path=/path/to/model.pt}.
  */
 public class TorchScriptImportExample {
     private static final Logger log = LoggerFactory.getLogger(TorchScriptImportExample.class);
 
-    public static void main(String[] args) {
-        log.info("=== TorchScript Model Import API Reference ===");
-        log.info("");
+    public static void main(String[] args) throws Exception {
+        String userPath = (args != null && args.length > 0 && args[0] != null && !args[0].isEmpty())
+                ? args[0]
+                : System.getProperty("example.torchscript.path");
+
+        File modelFile;
+        boolean synthetic = false;
+        if (userPath != null && !userPath.isEmpty()) {
+            modelFile = new File(userPath);
+            log.info("Using user-supplied model file: {}", modelFile.getAbsolutePath());
+        } else {
+            synthetic = true;
+            Nd4j.getRandom().setSeed(123);
+            modelFile = Files.createTempFile("dl4j-torchscript-demo-", ".safetensors").toFile();
+            modelFile.deleteOnExit();
+
+            // PyTorch nn.Linear weights are stored as [outFeatures, inFeatures]
+            Map<String, INDArray> pytorchWeights = new LinkedHashMap<>();
+            pytorchWeights.put("fc1.weight", Nd4j.randn(DataType.FLOAT, 8, 4).muli(0.25));
+            pytorchWeights.put("fc1.bias", Nd4j.zeros(DataType.FLOAT, 8));
+            pytorchWeights.put("fc2.weight", Nd4j.randn(DataType.FLOAT, 2, 8).muli(0.25));
+            pytorchWeights.put("fc2.bias", Nd4j.zeros(DataType.FLOAT, 2));
+
+            SafeTensorsImportExample.writeFloat32SafeTensors(modelFile, pytorchWeights);
+            log.info("Created self-contained PyTorch-layout weights file ({} bytes): {}",
+                    modelFile.length(), modelFile.getAbsolutePath());
+        }
 
         // =====================================================================
-        // 1. Basic import
+        // 1. Format detection & validation
         // =====================================================================
-        log.info("--- 1. Basic Import ---");
-        log.info("  SameDiff sd = TorchScriptModelImport.importModel(\"model.pt\");");
-        log.info("  SameDiff sd = TorchScriptModelImport.importModel(file, options);");
-        log.info("");
+        log.info("=== 1. Format Detection ===");
+        boolean supported = TorchScriptModelImport.isSupportedFile(modelFile);
+        TorchScriptFormat format = TorchScriptModelImport.detectFormat(modelFile);
+        log.info("  isSupportedFile: {}, detected format: {}", supported, format);
 
         // =====================================================================
-        // 2. Format conversion
+        // 2. Metadata inspection
         // =====================================================================
-        log.info("--- 2. Format Conversion ---");
-        log.info("  TorchScriptModelImport.convertToSDZ(\"model.pt\", \"model.sdz\");");
-        log.info("  → SDZ loads 10-100x faster than re-importing TorchScript");
-        log.info("");
+        log.info("=== 2. Metadata Inspection ===");
+        TorchScriptMetadata metadata = TorchScriptModelImport.inspectModel(modelFile);
+        log.info("  Format: {}, detected architecture: {}, tensors: {}, conv layers: {}, linear layers: {}",
+                metadata.getFormat(),
+                metadata.getArchitecture(),
+                metadata.getTensors().size(),
+                metadata.getNumConvLayers(),
+                metadata.getNumLinearLayers());
+        int shown = 0;
+        for (TorchScriptTensorInfo info : metadata.getTensors()) {
+            if (shown++ < 10) {
+                log.info("  Tensor '{}' : dtype={}, shape={}",
+                        info.getName(), info.getDataType(), Arrays.toString(info.getShape()));
+            }
+        }
 
         // =====================================================================
-        // 3. Inspection (no weight loading)
+        // 3. Import to SameDiff
         // =====================================================================
-        log.info("--- 3. Inspection ---");
-        log.info("  TorchScriptMetadata meta = TorchScriptModelImport.inspectModel(\"model.pt\");");
-        log.info("  TorchScriptFormat fmt = TorchScriptModelImport.detectFormat(file);");
-        log.info("  boolean ok = TorchScriptModelImport.isSupportedFile(file);");
-        log.info("");
+        log.info("=== 3. Importing to SameDiff ===");
+        ConversionOptions options = ConversionOptions.forInference();
+        SameDiff sd = TorchScriptModelImport.importModel(modelFile, options);
+        log.info("  Imported SameDiff graph: {} variables, inputs={}, outputs={}",
+                sd.variables().size(), sd.inputs(), sd.outputs());
 
         // =====================================================================
-        // 4. Complete import workflow
+        // 4. Forward inference (for the self-contained 2-layer MLP)
         // =====================================================================
-        log.info("--- 4. Typical Workflow ---");
-        log.info("  1. Export from Python: torch.jit.trace(model, input).save(\"model.pt\")");
-        log.info("  2. Import in Java: SameDiff sd = TorchScriptModelImport.importModel(\"model.pt\")");
-        log.info("  3. Convert for fast loading: TorchScriptModelImport.convertToSDZ(...)");
-        log.info("  4. Run inference: INDArray out = sd.outputSingle(inputs, \"output\")");
-        log.info("  5. Optionally apply LoRA: attach LoraConfig for fine-tuning");
-        log.info("");
+        if (synthetic && !sd.inputs().isEmpty() && !sd.outputs().isEmpty()) {
+            log.info("=== 4. Forward Inference ===");
+            String inputName = sd.inputs().get(0);
+            String outputName = sd.outputs().get(0);
+            INDArray sampleInput = Nd4j.randn(DataType.FLOAT, 3, 4);
+            INDArray output = sd.outputSingle(Collections.singletonMap(inputName, sampleInput), outputName);
+            log.info("  Input '{}' shape={} -> Output '{}' shape={}",
+                    inputName, Arrays.toString(sampleInput.shape()),
+                    outputName, Arrays.toString(output.shape()));
+            log.info("  Output:\n{}", output);
+        }
 
         // =====================================================================
-        // 5. All supported import formats summary
+        // 5. Convert to native SameDiff .sdz archive
         // =====================================================================
-        log.info("--- 5. All Import Formats ---");
-        log.info("  GGUF         → GGMLModelImport (quantized LLMs, llama.cpp compatible)");
-        log.info("  SafeTensors  → AutoModel.fromPretrained (HuggingFace standard)");
-        log.info("  TorchScript  → TorchScriptModelImport (PyTorch .pt files)");
-        log.info("  ONNX         → samediff-import-onnx (cross-framework standard)");
-        log.info("  Keras HDF5   → KerasModelImport (Keras 2 .h5 files)");
-        log.info("  SDZ          → SameDiff.load (native format, fastest loading)");
+        log.info("=== 5. Converting to SDZ Archive ===");
+        File sdzFile = Files.createTempFile("dl4j-torchscript-converted-", ".sdz").toFile();
+        sdzFile.deleteOnExit();
+        TorchScriptModelImport.convertToSDZ(modelFile, sdzFile, options);
+        log.info("  Converted to SDZ ({} bytes): {}", sdzFile.length(), sdzFile.getAbsolutePath());
+
+        // =====================================================================
+        // 6. Vision ArchitectureRegistry & ATen OpMappingRegistry Inspection
+        // =====================================================================
+        log.info("=== 6. ArchitectureRegistry & OpMappingRegistry ===");
+        for (VisionArchitecture arch : ArchitectureRegistry.getAllArchitectures()) {
+            log.info("  Registered vision architecture: {} (priority={}, variants={})",
+                    arch.getName(), arch.getPriority(), arch.getSupportedVariants());
+        }
+        VisionArchitecture detected = ArchitectureRegistry.detectArchitecture(metadata);
+        log.info("  Detected architecture for current model: {}", detected.getName());
+        log.info("  OpMappingRegistry supports {} ATen/prim operators (conv2d={}, linear={}, layer_norm={}, sdpa={})",
+                OpMappingRegistry.getSupportedOps().size(),
+                OpMappingRegistry.hasMapping("aten::conv2d"),
+                OpMappingRegistry.hasMapping("aten::linear"),
+                OpMappingRegistry.hasMapping("aten::layer_norm"),
+                OpMappingRegistry.hasMapping("aten::scaled_dot_product_attention"));
 
         log.info("**************** TorchScript Import Example finished ********************");
     }
