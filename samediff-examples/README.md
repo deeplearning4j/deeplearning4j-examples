@@ -73,14 +73,30 @@ End-to-end document conversion: multi-page PDF (bring your own via `-Dexample.pd
 Video VLM preprocessing pipeline -- frame extraction, temporal sampling, video-to-text
 * [VlmTrainingAndEvalExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmTrainingAndEvalExample.java)
 VLM fine-tuning and evaluation -- `ImageTiler` high-resolution document tiling, `VlmFineTuneConfig` / `VlmTrainingPipeline` (frozen vision encoder + decoder LoRA + merge), and DocVQA (ANLS), ChartQA (RelaxedAccuracy), TextVQA, and POPE benchmarks
+* [VlmFineTuningStrategiesExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmFineTuningStrategiesExample.java)
+Live VLM supervised fine-tuning across all regimes side-by-side: projector-only alignment (LLaVA Stage 1), frozen vision + LLM LoRA (with adapter save/reload and `mergeAndExport()` parity), dual Vision-Encoder LoRA + LLM LoRA, LoHa & AdaLoRA, and full end-to-end VLM fine-tuning
+* [VlmPostTrainingAlignmentAndDistillationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmPostTrainingAlignmentAndDistillationExample.java)
+VLM post-training pipeline: image-aware verifiable-reward `VlmGRPOTrainer` RL alignment (with frozen vision encoder verification), multimodal preference optimization (`DPOTrainer` vs reference-free `ORPOTrainer`), and combined logit+feature Teacher-to-Student VLM knowledge distillation
+
+### Vision & Image Diffusion Fine-Tuning (NEW)
+* [ImageModelFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vision/ImageModelFineTuningExample.java)
+End-to-end fine-tuning for both discriminative vision backbones (linear probing, Vision LoRA + merge parity, DoRA, AdaLoRA, full fine-tuning, and vision distillation) and image diffusion / rectified flow-matching denoisers (DreamBooth LoRA + `FlowMatchEulerScheduler` sampling, LyCORIS LoHa, and LyCORIS LoKr)
 
 ### Audio (NEW)
 * [WhisperSpeechToTextExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/WhisperSpeechToTextExample.java)
 OpenAI Whisper speech-to-text: model download, transcription, mel spectrogram extraction, audio preprocessing, tokenizer inspection
+* [AudioAsrWhisperFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/AudioAsrWhisperFineTuningExample.java)
+Live Whisper/ASR speech-to-text fine-tuning with log-mel spectrograms and SpecAugment: frozen audio encoder + decoder LoRA (with merge parity), dual encoder+decoder LoRA, DoRA & AdaLoRA edge adapters, full encoder-decoder fine-tuning, and Distil-Whisper teacher-to-student distillation
 * [TtsSpeechSynthesisExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsSpeechSynthesisExample.java)
 Kokoro and Piper neural TTS inference -- `PronunciationReplacer` (spoken forms & IPA overrides), voice style blending, streaming synthesis, WAV export, and `AudioResampler`
 * [TtsTrainingPipelineExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsTrainingPipelineExample.java)
 Text-to-speech training pipeline with SameDiff and the DL4J audio processing stack
+* [TtsVoiceCloningAndFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsVoiceCloningAndFineTuningExample.java)
+Live TTS voice cloning and multi-mode acoustic fine-tuning: `SpeakerEncoder` d-vector extraction, `TtsFineTuneConfig.voiceCloning()` (frozen text encoder), LoRA voice adaptation (with `mergeAndExport()` parity), LoKr & LoHa expressive adapters, full TTS fine-tuning, and acoustic teacher-to-student distillation
+
+### Omni-Modal (Audio + Image + Text) Fine-Tuning (NEW)
+* [OmniMultimodalFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/multimodal/OmniMultimodalFineTuningExample.java)
+Unified tri-modal (audio mel-spectrograms + image patches + text embeddings) fine-tuning: cross-modal projector-only alignment, audio-only targeted LoRA with zero drift on vision weights, joint tri-modal LoRA with adapter save/reload and `mergeAndUnload()` parity, and full fine-tuning + reference-free cross-modal ORPO alignment
 
 ### Pipeline: Model Loading & Tokenization (NEW)
 * [HuggingFaceToTextExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/HuggingFaceToTextExample.java)
