@@ -94,9 +94,11 @@ Text-to-speech training pipeline with SameDiff and the DL4J audio processing sta
 * [TtsVoiceCloningAndFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsVoiceCloningAndFineTuningExample.java)
 Live TTS voice cloning and multi-mode acoustic fine-tuning: `SpeakerEncoder` d-vector extraction, `TtsFineTuneConfig.voiceCloning()` (frozen text encoder), LoRA voice adaptation (with `mergeAndExport()` parity), LoKr & LoHa expressive adapters, full TTS fine-tuning, and acoustic teacher-to-student distillation
 
-### Omni-Modal (Audio + Image + Text) Fine-Tuning (NEW)
+### Omni-Modal (Audio + Image + Text) & DSP-Accelerated Fine-Tuning (NEW)
 * [OmniMultimodalFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/multimodal/OmniMultimodalFineTuningExample.java)
 Unified tri-modal (audio mel-spectrograms + image patches + text embeddings) fine-tuning: cross-modal projector-only alignment, audio-only targeted LoRA with zero drift on vision weights, joint tri-modal LoRA with adapter save/reload and `mergeAndUnload()` parity, and full fine-tuning + reference-free cross-modal ORPO alignment
+* [DspAcceleratedFinetuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/multimodal/DspAcceleratedFinetuningExample.java)
+DynamicShapePlan (DSP) backward-pass execution and plan-reuse showcase across repeated `fit(iter, 1)` loops (plus clean invalidation on post-fit `PeftModel` wrap), PEFT adapters (`LoRA`, `DoRA`, `LoHa`, `IA³`), RL preference alignment (`DPOTrainer` with EMA reference sync & reference-free `ORPOTrainer`), and end-to-end `DistillationTrainer` (`COMBINED` logit KL + auto-projected feature MSE with dynamic temperature annealing without plan recompilation)
 
 ### Pipeline: Model Loading & Tokenization (NEW)
 * [HuggingFaceToTextExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/pipeline/HuggingFaceToTextExample.java)

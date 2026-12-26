@@ -22,7 +22,6 @@ package org.nd4j.examples.samediff.quickstart.modeling.vlm;
 import org.nd4j.autodiff.samediff.DistillationTrainer;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
-import org.nd4j.autodiff.samediff.TrainingConfig;
 import org.nd4j.autodiff.samediff.VariableType;
 import org.nd4j.autodiff.samediff.config.DPOConfig;
 import org.nd4j.autodiff.samediff.config.DistillationConfig;
@@ -37,16 +36,10 @@ import org.nd4j.autodiff.samediff.rl.SamplingStrategy;
 import org.nd4j.autodiff.samediff.rl.VlmGRPOTrainer;
 import org.nd4j.linalg.api.buffer.DataType;
 import org.nd4j.linalg.api.ndarray.INDArray;
-import org.nd4j.linalg.dataset.MultiDataSet;
-import org.nd4j.linalg.dataset.adapter.SingletonMultiDataSetIterator;
-import org.nd4j.linalg.dataset.api.iterator.MultiDataSetIterator;
 import org.nd4j.linalg.factory.Nd4j;
-import org.nd4j.linalg.learning.config.Adam;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -292,42 +285,33 @@ public class VlmPostTrainingAlignmentAndDistillationExample {
                 .teacherLogitVariable("t_logits")
                 .featureLayerMappings(featureMap)
                 .temperature(3.0)
-                .alpha(0.75)
+                .logitLossWeight(1.0)
                 .featureLossWeight(0.5)
+                .learningRate(2e-2)
+                .maxGradNorm(2.0)
                 .build();
 
         DistillationTrainer kdTrainer = new DistillationTrainer(studentVlm, teacherVlm, kdConfig);
-        markTrainableInputsMutable(studentVlm);
 
         INDArray evalBatch = encodeImagesToMultimodalPrompts(buildColoredImageBatch(16));
-        Map<String, INDArray> teacherTargets = teacherVlm.output(
-                Collections.singletonMap("input", evalBatch), "t_logits", "teacher_fusion");
-        INDArray teacherEvalLogits = teacherTargets.get("t_logits").dup();
-        INDArray teacherEvalFusion = teacherTargets.get("teacher_fusion").dup();
+        Map<String, INDArray> kdInputs = Collections.singletonMap("input", evalBatch);
+        INDArray teacherEvalLogits = teacherVlm.outputSingle(kdInputs, "t_logits").dup();
 
-        INDArray studentBeforeLogits = studentVlm.outputSingle(
-                Collections.singletonMap("input", evalBatch), "s_logits").dup();
+        INDArray studentBeforeLogits = studentVlm.outputSingle(kdInputs, "s_logits").dup();
         double mseBefore = teacherEvalLogits.sub(studentBeforeLogits).mul(teacherEvalLogits.sub(studentBeforeLogits))
                 .meanNumber().doubleValue();
-        double kdBefore = kdTrainer.trainStep(Collections.singletonMap("input", evalBatch));
 
-        // Train the student end-to-end against teacher soft logits + intermediate fusion representations
-        MultiDataSetIterator kdIter = new SingletonMultiDataSetIterator(new MultiDataSet(
-                new INDArray[]{evalBatch},
-                new INDArray[]{teacherEvalLogits, teacherEvalFusion}));
-        studentVlm.setTrainingConfig(TrainingConfig.builder()
-                .updater(new Adam(1.5e-2))
-                .dataSetFeatureMapping("input")
-                .dataSetLabelMapping("teacher_logits_target", "teacher_fusion_target")
-                .build());
-        for (int epoch = 1; epoch <= 35; epoch++) {
-            studentVlm.fit(kdIter, 1);
-            kdIter.reset();
+        // Train the student end-to-end through DistillationTrainer (DSP-accelerated grad plan reuse)
+        double kdBefore = 0.0;
+        for (int step = 1; step <= 35; step++) {
+            double stepLoss = kdTrainer.trainStep(kdInputs);
+            if (step == 1) {
+                kdBefore = stepLoss;
+            }
         }
 
-        double kdAfter = kdTrainer.trainStep(Collections.singletonMap("input", evalBatch));
-        INDArray studentAfterLogits = studentVlm.outputSingle(
-                Collections.singletonMap("input", evalBatch), "s_logits");
+        double kdAfter = kdTrainer.evalLoss(kdInputs);
+        INDArray studentAfterLogits = studentVlm.outputSingle(kdInputs, "s_logits");
         double mseAfter = teacherEvalLogits.sub(studentAfterLogits).mul(teacherEvalLogits.sub(studentAfterLogits))
                 .meanNumber().doubleValue();
 
@@ -378,31 +362,14 @@ public class VlmPostTrainingAlignmentAndDistillationExample {
     private static SameDiff buildStudentVlm() {
         SameDiff sd = SameDiff.create();
         SDVariable input = sd.placeHolder("input", DataType.FLOAT, -1, EMBED_DIM);
-        SDVariable teacherLogits = sd.placeHolder("teacher_logits_target", DataType.FLOAT, -1, VOCAB_SIZE);
-        SDVariable teacherFusion = sd.placeHolder("teacher_fusion_target", DataType.FLOAT, -1, 32);
 
         SDVariable w1 = sd.var("s_fusion_w", Nd4j.randn(DataType.FLOAT, EMBED_DIM, 32).muli(0.15));
         SDVariable b1 = sd.var("s_fusion_b", Nd4j.zeros(DataType.FLOAT, 32));
         SDVariable fusion = sd.nn().gelu(sd.mmul(input, w1).add(b1)).rename("student_fusion");
 
         SDVariable w2 = sd.var("s_lm_head", Nd4j.randn(DataType.FLOAT, 32, VOCAB_SIZE).muli(0.15));
-        SDVariable sLogits = sd.mmul(fusion, w2).rename("s_logits");
-
-        // Differentiable combined distillation objective: logit MSE/KL + intermediate feature alignment
-        SDVariable logitMse = sd.loss().meanSquaredError("logit_kd_loss", teacherLogits, sLogits, null);
-        SDVariable featMse = sd.loss().meanSquaredError("feat_kd_loss", teacherFusion, fusion, null);
-        logitMse.add(featMse.mul(0.5)).rename("kd_total_loss").markAsLoss();
+        sd.mmul(fusion, w2).rename("s_logits");
         return sd;
-    }
-
-    private static void markTrainableInputsMutable(SameDiff sd) {
-        List<String> mutable = new ArrayList<>();
-        for (SDVariable v : sd.variables()) {
-            if (v.getVariableType() == VariableType.VARIABLE) {
-                mutable.add(v.name());
-            }
-        }
-        sd.markDynamicShapePlanInputsMutable(mutable);
     }
 
     // -------------------------------------------------------------------------

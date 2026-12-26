@@ -326,29 +326,24 @@ public class AudioAsrWhisperFineTuningExample {
                 .teacherLogitVariable("asr_logits")
                 .featureLayerMappings(featureMap)
                 .temperature(3.0)
-                .alpha(0.75)
-                .featureLossWeight(0.4)
+                .logitLossWeight(1.0)
+                .featureLossWeight(0.5)
+                .learningRate(2e-2)
+                .maxGradNorm(2.0)
                 .build();
 
         DistillationTrainer trainer = new DistillationTrainer(studentAsr, teacherAsr, kdConfig);
-        double firstLoss = trainer.trainStep(Collections.singletonMap("mel_spectrogram", valMels));
-
-        Map<String, INDArray> teacherOuts = teacherAsr.output(
-                Collections.singletonMap("mel_spectrogram", trainMels), "asr_logits", "encoder_pool");
-        MultiDataSetIterator kdIter = new SingletonMultiDataSetIterator(new MultiDataSet(
-                new INDArray[]{trainMels},
-                new INDArray[]{teacherOuts.get("asr_logits").dup(), teacherOuts.get("encoder_pool").dup(), trainLabels}));
-        studentAsr.setTrainingConfig(TrainingConfig.builder()
-                .updater(new Adam(1.5e-2))
-                .dataSetFeatureMapping("mel_spectrogram")
-                .dataSetLabelMapping("teacher_logits_target", "teacher_enc_target", "labels")
-                .build());
-        for (int epoch = 1; epoch <= 35; epoch++) {
-            studentAsr.fit(kdIter, 1);
-            kdIter.reset();
+        Map<String, INDArray> trainInputs = Collections.singletonMap("mel_spectrogram", trainMels);
+        Map<String, INDArray> valInputs = Collections.singletonMap("mel_spectrogram", valMels);
+        double firstLoss = 0.0;
+        for (int step = 1; step <= 35; step++) {
+            double loss = trainer.trainStep(trainInputs);
+            if (step == 1) {
+                firstLoss = loss;
+            }
         }
 
-        double lastLoss = trainer.trainStep(Collections.singletonMap("mel_spectrogram", valMels));
+        double lastLoss = trainer.evalLoss(valInputs);
         double accAfter = evalAsrAccuracy(studentAsr, valMels, valLabels);
         System.out.printf("  Student=%d vs Teacher=%d params (%.2fx compression) | KD loss %.4f -> %.4f | valAcc %.1f%% -> %.1f%%%n%n",
                 sParams, tParams, (double) tParams / sParams, firstLoss, lastLoss,
@@ -407,9 +402,6 @@ public class AudioAsrWhisperFineTuningExample {
     private static SameDiff buildTinyAsrStudent(int numFrames) {
         SameDiff sd = SameDiff.create();
         SDVariable mel = sd.placeHolder("mel_spectrogram", DataType.FLOAT, -1, NUM_MELS, numFrames);
-        SDVariable teacherLogits = sd.placeHolder("teacher_logits_target", DataType.FLOAT, -1, NUM_COMMANDS);
-        SDVariable teacherEnc = sd.placeHolder("teacher_enc_target", DataType.FLOAT, -1, HIDDEN_DIM);
-        SDVariable labels = sd.placeHolder("labels", DataType.FLOAT, -1, NUM_COMMANDS);
 
         SDVariable melMean = mel.mean(false, 2); // [batch, NUM_MELS]
         SDVariable w1 = sd.var("student_asr/enc_w", Nd4j.randn(DataType.FLOAT, NUM_MELS, HIDDEN_DIM).muli(0.15));
@@ -417,13 +409,7 @@ public class AudioAsrWhisperFineTuningExample {
         SDVariable encPool = sd.nn().gelu(sd.mmul(melMean, w1).add(b1)).rename("student_enc_pool");
 
         SDVariable w2 = sd.var("student_asr/head_w", Nd4j.randn(DataType.FLOAT, HIDDEN_DIM, NUM_COMMANDS).muli(0.18));
-        SDVariable sLogits = sd.mmul(encPool, w2).rename("s_asr_logits");
-
-        // Combined Distil-Whisper objective: logit alignment + encoder representation alignment + hard CE
-        SDVariable logitMse = sd.loss().meanSquaredError("kd_logit_loss", teacherLogits, sLogits, null);
-        SDVariable encMse = sd.loss().meanSquaredError("kd_enc_loss", teacherEnc, encPool, null);
-        SDVariable hardCe = sd.loss().softmaxCrossEntropy("kd_ce_loss", labels, sLogits, null);
-        logitMse.mul(0.5).add(encMse.mul(0.3)).add(hardCe.mul(0.4)).rename("kd_total_loss").markAsLoss();
+        sd.mmul(encPool, w2).rename("s_asr_logits");
         return sd;
     }
 
