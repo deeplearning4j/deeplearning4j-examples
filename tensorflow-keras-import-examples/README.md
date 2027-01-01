@@ -20,6 +20,8 @@ Basic example for importing a Keras functional Model into DL4J for training or i
 ### Advanced
 * [ImportDeepMoji.java](./src/main/java/org/deeplearning4j/modelimportexamples/keras/advanced/deepmoji/ImportDeepMoji.java)
 Import of DeepMoji application. Demonstrates implementing a custom layer for import.
+* [KerasAdvancedLayerImportExample.java](./src/main/java/org/deeplearning4j/modelimportexamples/keras/advanced/layertypes/KerasAdvancedLayerImportExample.java)
+Imports advanced Keras layers (`SeparableConv2D`, `Conv2DTranspose`, `LocallyConnected1D/2D`, `BatchNormalization`, `RepeatVector`, `ZeroPadding`, `Cropping`, `SpatialDropout`) and verifies `ComputationGraph` vs `SameDiff` parity.
 
 
 ## Tensorflow
@@ -31,6 +33,8 @@ Basic example imports a frozen TF model trained on mnist. Python scripts used av
 Another basic example with the boston housing prices dataset
 * [ModifyMNISTMLP.java](./src/main/java/org/deeplearning4j/modelimportexamples/tf/quickstart/ModifyMNISTMLP.java)
 Import a frozen TF model. Demonstrate static execution, modify the graph and then execute it dynamically.
+* [TensorFlowLiteRunnerExample.java](./src/main/java/org/deeplearning4j/modelimportexamples/tf/quickstart/TensorFlowLiteRunnerExample.java)
+Execute a `.tflite` FlatBuffer model directly with ND4J `INDArray`s via `TensorFlowLiteRunner` (`nd4j-tensorflow-lite`).
 
 ### Advanced
 * [ImportMobileNetExample.md](./src/main/java/org/deeplearning4j/modelimportexamples/tf/advanced/mobilenet/ImportMobileNetExample.md)

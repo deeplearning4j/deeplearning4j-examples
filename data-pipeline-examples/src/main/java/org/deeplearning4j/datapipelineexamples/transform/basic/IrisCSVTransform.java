@@ -19,66 +19,68 @@
 
 package org.deeplearning4j.datapipelineexamples.transform.basic;
 
-
 import org.apache.commons.io.FileUtils;
-import org.apache.spark.SparkConf;
-import org.apache.spark.api.java.JavaRDD;
-import org.apache.spark.api.java.JavaSparkContext;
 import org.datavec.api.records.reader.RecordReader;
 import org.datavec.api.records.reader.impl.csv.CSVRecordReader;
+import org.datavec.api.split.StringSplit;
 import org.datavec.api.transform.TransformProcess;
 import org.datavec.api.transform.schema.Schema;
 import org.datavec.api.writable.Writable;
-import org.datavec.spark.transform.SparkTransformExecutor;
-import org.datavec.spark.transform.misc.StringToWritablesFunction;
-import org.datavec.spark.transform.misc.WritablesToStringFunction;
+import org.datavec.local.transforms.LocalTransformExecutor;
 
 import java.io.File;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
- * Another basic preprocessing and filtering example. We download the raw iris dataset from the internet.
- * The file we downloaded has 2 problems:
- * 1. an empty line at the bottom.
- * 2. the labels are in the form of strings. We want an integer.
- * The output matches the iris.txt file you can find in the resources of the datavec and dl4j examples under ~/dl4j-examples-data/datavec-examples/IrisData
-**/
+ * Basic preprocessing and filtering example using {@link LocalTransformExecutor}.
+ * Downloads the raw UCI Iris dataset and transforms it:
+ * <ol>
+ *   <li>Filters out empty lines.</li>
+ *   <li>Converts string species labels to integer class indices.</li>
+ * </ol>
+ */
 public class IrisCSVTransform {
 
-    public static  void main(String[] args) throws Exception {
+    public static void main(String[] args) throws Exception {
 
         String filename = "iris.data";
         URL url = new URL("https://archive.ics.uci.edu/ml/machine-learning-databases/iris/iris.data");
 
         File irisText = new File(filename);
-        if (!irisText.exists()){
+        if (!irisText.exists()) {
             FileUtils.copyURLToFile(url, irisText);
         }
 
-        SparkConf conf = new SparkConf();
-        conf.setMaster("local[*]");
-        conf.setAppName("DataVec Example");
+        List<String> inputDataCollected = Files.readAllLines(irisText.toPath(), StandardCharsets.UTF_8);
 
-        JavaSparkContext sc = new JavaSparkContext(conf);
-        JavaRDD<String> stringData = sc.textFile(filename);
-
-        //Take out empty lines.
+        // Parse non-empty CSV lines into Writables
         RecordReader rr = new CSVRecordReader();
-        JavaRDD<List<Writable>> parsedInputData = stringData.filter((x) -> !x.isEmpty()).map(new StringToWritablesFunction(rr));
+        List<List<Writable>> parsedInputData = new ArrayList<>();
+        for (String line : inputDataCollected) {
+            if (!line.trim().isEmpty()) {
+                rr.initialize(new StringSplit(line));
+                if (rr.hasNext()) {
+                    parsedInputData.add(rr.next());
+                }
+            }
+        }
 
-        // Print the original text file.  Not the empty line at the bottom,
-        List<String> inputDataCollected = stringData.collect();
         System.out.println("\n\n---- Original Data ----");
-        for(String s : inputDataCollected) System.out.println("'" + s + "'");
+        for (String s : inputDataCollected) {
+            System.out.println("'" + s + "'");
+        }
 
-        //
-        JavaRDD<String> processedAsString = parsedInputData.map(new WritablesToStringFunction(","));
-        List<String> inputDataParsed = processedAsString.collect();
         System.out.println("\n\n---- Parsed Data ----");
-        for(String s : inputDataParsed) System.out.println("'" + s + "'");
+        for (List<Writable> row : parsedInputData) {
+            System.out.println("'" + joinCsv(row) + "'");
+        }
 
-        // the String to label conversion. Define schema and transform:
+        // Convert categorical species strings to integer labels
         Schema schema = new Schema.Builder()
             .addColumnsDouble("Sepal length", "Sepal width", "Petal length", "Petal width")
             .addColumnCategorical("Species", "Iris-setosa", "Iris-versicolor", "Iris-virginica")
@@ -88,14 +90,15 @@ public class IrisCSVTransform {
             .categoricalToInteger("Species")
             .build();
 
-        // do the transformation.
-        JavaRDD<List<Writable>> processedData = SparkTransformExecutor.execute(parsedInputData, tp);
+        List<List<Writable>> processedData = LocalTransformExecutor.execute(parsedInputData, tp);
 
-        // This is where we print the final result (which you would save to a text file.
-        processedAsString = processedData.map(new WritablesToStringFunction(","));
-        inputDataParsed = processedAsString.collect();
         System.out.println("\n\n---- Parsed and filtered data ----");
-        for(String s : inputDataParsed) System.out.println(s);
+        for (List<Writable> row : processedData) {
+            System.out.println(joinCsv(row));
+        }
+    }
 
+    private static String joinCsv(List<Writable> row) {
+        return row.stream().map(Object::toString).collect(Collectors.joining(","));
     }
 }

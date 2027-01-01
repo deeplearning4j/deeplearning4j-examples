@@ -22,12 +22,13 @@ package org.deeplearning4j.modelimportexamples.tf.quickstart;
 import org.apache.commons.io.FileUtils;
 import org.deeplearning4j.modelimportexamples.utilities.DownloaderUtility;
 import org.nd4j.autodiff.samediff.SameDiff;
-import org.nd4j.imports.graphmapper.tf.TFGraphMapper;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.factory.Nd4j;
+import org.nd4j.samediff.frameworkimport.tensorflow.importer.TensorflowFrameworkImporter;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.Collections;
 
 import static java.nio.charset.Charset.defaultCharset;
 
@@ -45,7 +46,8 @@ public class BostonHousingPricesModel {
             file = new File(dataLocalPath, filepath);
         }
 
-        sd = TFGraphMapper.importGraph(file);
+        TensorflowFrameworkImporter importer = new TensorflowFrameworkImporter();
+        sd = importer.runImport(file.getAbsolutePath(), Collections.emptyMap(), false, false);
 
         if (sd == null) {
             throw new Exception("Error loading model : " + file);

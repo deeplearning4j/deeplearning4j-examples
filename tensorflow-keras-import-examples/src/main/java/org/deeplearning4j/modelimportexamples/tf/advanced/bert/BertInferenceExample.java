@@ -30,12 +30,10 @@ import org.nd4j.autodiff.samediff.SameDiff;
 import org.nd4j.autodiff.samediff.TrainingConfig;
 import org.nd4j.autodiff.samediff.transform.*;
 import org.nd4j.evaluation.classification.Evaluation;
-import org.nd4j.imports.graphmapper.tf.TFGraphMapper;
-import org.nd4j.imports.tensorflow.TFImportOverride;
-import org.nd4j.imports.tensorflow.TFOpImportFilter;
 import org.nd4j.linalg.api.buffer.DataType;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.dataset.api.iterator.MultiDataSetIterator;
+import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.linalg.learning.config.Sgd;
 import org.nd4j.common.primitives.Pair;
 import org.nd4j.common.resources.Downloader;
@@ -76,11 +74,13 @@ public class BertInferenceExample {
 
         File frozenBertPB = downloadBERTFineTunedMSPR();
 
-        //replace iterator with placeholder for inputs
-        Map<String, TFImportOverride> iterToPlaceholderOverride = overrideIteratorsToPlaceholders();
-        //Don't need the "IteratorV2" node from the graph, hence filtering when importing
-        TFOpImportFilter filterNodeIterV2 = filterNodeByName("IteratorV2");
-        SameDiff sd = TFGraphMapper.importGraph(frozenBertPB, iterToPlaceholderOverride, filterNodeIterV2);
+        // Import frozen BERT graph with TensorflowFrameworkImporter, supplying shape hints for iterator outputs
+        Map<String, INDArray> dynamicVars = new HashMap<>();
+        dynamicVars.put("IteratorGetNext", Nd4j.zeros(DataType.INT32, MINI_BATCH_SIZE, MAX_LENGTH));
+        dynamicVars.put("IteratorGetNext:1", Nd4j.zeros(DataType.INT32, MINI_BATCH_SIZE, MAX_LENGTH));
+        dynamicVars.put("IteratorGetNext:4", Nd4j.zeros(DataType.INT32, MINI_BATCH_SIZE, MAX_LENGTH));
+        TensorflowFrameworkImporter importer = new TensorflowFrameworkImporter();
+        SameDiff sd = importer.runImport(frozenBertPB.getAbsolutePath(), dynamicVars, false, false);
 
         //rename replaced placeholders with more appropriate names
         sd.renameVariable("IteratorGetNext", "tokenIdxs");
@@ -185,28 +185,6 @@ public class BertInferenceExample {
     private static File downloadBERTFineTunedMSPR() throws Exception {
         bertModelPath = DownloaderUtility.BERTEXAMPLE.Download(false);
         return new File(bertModelPath, "bert_mrpc_frozen.pb");
-    }
-
-    /**
-     * These are op import overrides. We skip the IteratorGetNext node and instead create placeholders.
-     */
-    private static Map<String, TFImportOverride> overrideIteratorsToPlaceholders() {
-        Map<String, TFImportOverride> m = new HashMap<>();
-        m.put("IteratorGetNext", (inputs, controlDepInputs, nodeDef, initWith, attributesForNode, graph) -> {
-            return Arrays.asList(
-                initWith.placeHolder("IteratorGetNext", DataType.INT, MINI_BATCH_SIZE, MAX_LENGTH),
-                initWith.placeHolder("IteratorGetNext:1", DataType.INT, MINI_BATCH_SIZE, MAX_LENGTH),
-                initWith.placeHolder("IteratorGetNext:4", DataType.INT, MINI_BATCH_SIZE, MAX_LENGTH)
-            );
-        });
-        return m;
-    }
-
-    private static TFOpImportFilter filterNodeByName(String nodeName) {
-        TFOpImportFilter filter = (nodeDef, initWith, attributesForNode, graph) -> {
-            return nodeName.equals(nodeDef.getName());
-        };
-        return filter;
     }
 
     /**

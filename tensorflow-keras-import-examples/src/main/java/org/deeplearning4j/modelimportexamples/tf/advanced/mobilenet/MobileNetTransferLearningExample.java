@@ -27,6 +27,7 @@ import org.nd4j.linalg.dataset.api.MultiDataSet;
 import org.nd4j.linalg.dataset.api.iterator.DataSetIterator;
 import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.linalg.learning.config.Adam;
+import org.nd4j.samediff.frameworkimport.tensorflow.importer.TensorflowFrameworkImporter;
 import org.nd4j.weightinit.impl.XavierInitScheme;
 
 import java.io.File;
@@ -52,7 +53,8 @@ public class MobileNetTransferLearningExample {
         File modelFile = ImportMobileNetExample.downloadModel();
 
         // import the frozen model into a SameDiff instance
-        SameDiff sd = SameDiff.importFrozenTF(modelFile);
+        TensorflowFrameworkImporter importer = new TensorflowFrameworkImporter();
+        SameDiff sd = importer.runImport(modelFile.getAbsolutePath(), Collections.emptyMap(), false, false);
 
         System.out.println("\n\n------------------- Initial Graph -------------------");
 

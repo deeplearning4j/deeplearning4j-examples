@@ -26,9 +26,9 @@ Generate a K-Fold iterator from a dataset
 * [IrisCSVTransform.java](./src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/IrisCSVTransform.java)
 A basic example that introduces users to important concepts like Schema and TransformProcess with categoricalToInteger.
 * [CSVMixedDataTypesLocal.java](./src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/CSVMixedDataTypesLocal.java)
-Common preprocessing steps like removing unnecessary columns, filtering based on column value, replacing invalid values, parsing date time etc
+Common preprocessing steps like removing unnecessary columns, filtering based on column value, replacing invalid values, parsing date time, and writing results to a CSV file via `LocalTransformExecutor`
 * [CSVMixedDataTypes.java](./src/main/java/org/deeplearning4j/datapipelineexamples/transform/basic/CSVMixedDataTypes.java)
-Same as the above but with Apache Spark
+Same preprocessing pipeline executed in-memory via `LocalTransformExecutor`
 * [PrintSchemasAtEachStep.java](./src/main/java/org/deeplearning4j/datapipelineexamples/transform/debugging/PrintSchemasAtEachStep.java)
 How to print schema at each step which would be useful for debugging transform scripts in a complicated pipeline
 * [IrisAnalysis.java](./src/main/java/org/deeplearning4j/datapipelineexamples/analysis/IrisAnalysis.java)
@@ -47,8 +47,6 @@ Custom Reduction example for operations on some simple CSV data that involve a c
 Reduce example with multiple ops on one column
 
 ### Formats
-* [CSVtoMapFileConversion.java](./src/main/java/org/deeplearning4j/datapipelineexamples/formats/hdfs/conversion/CSVtoMapFileConversion.java)
-A simple example on how to convert a CSV text file to a Hadoop MapFile format for better performance and the convenience of randomization supported by the MapFileRecordReader
 * [SVMLightExample.java](./src/main/java/org/deeplearning4j/datapipelineexamples/formats/svmlight/SVMLightExample.java)
 MNIST SVMLight example
 * [ImagePipelineExample.java](./src/main/java/org/deeplearning4j/datapipelineexamples/formats/image/ImagePipelineExample.java)

@@ -20,17 +20,17 @@
 package org.deeplearning4j.modelimportexamples.tf.quickstart;
 
 import org.deeplearning4j.modelimportexamples.utilities.DownloaderUtility;
-import org.nd4j.autodiff.execution.NativeGraphExecutioner;
 import org.nd4j.autodiff.samediff.SDVariable;
 import org.nd4j.autodiff.samediff.SameDiff;
-import org.nd4j.imports.graphmapper.tf.TFGraphMapper;
 import org.nd4j.linalg.api.ndarray.INDArray;
 import org.nd4j.linalg.factory.Nd4j;
 import org.nd4j.common.primitives.Pair;
+import org.nd4j.samediff.frameworkimport.tensorflow.importer.TensorflowFrameworkImporter;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -68,17 +68,14 @@ public class ModifyMNISTMLP {
         List<Pair<INDArray, INDArray>> inputoutputPairs = readPlaceholdersAndPredictions();
 
         //Load the graph into samediff
-        SameDiff graph = TFGraphMapper.importGraph(new File(FROZEN_MLP));
+        TensorflowFrameworkImporter importer = new TensorflowFrameworkImporter();
+        SameDiff graph = importer.runImport(FROZEN_MLP, Collections.emptyMap(), false, false);
 
-        //libnd4j executor
         //running with input_a array expecting to get prediction_a
         INDArray placeholderValue = inputoutputPairs.get(0).getFirst();
         INDArray TFPrediction = inputoutputPairs.get(0).getSecond();
-        graph.associateArrayWithVariable(placeholderValue, graph.variableMap().get("input"));
-        NativeGraphExecutioner executioner = new NativeGraphExecutioner();
-        INDArray[] results = executioner.executeGraph(graph); //returns an array of the outputs
-        INDArray libnd4jPrediction = results[0];
-        System.out.println("LIBND4J exec prediction for input_a:\n" + libnd4jPrediction);
+        INDArray libnd4jPrediction = graph.outputSingle(Collections.singletonMap("input", placeholderValue), "output");
+        System.out.println("SameDiff outputSingle prediction for input_a:\n" + libnd4jPrediction);
         if (libnd4jPrediction.equals(TFPrediction)) {
             //this is true and therefore predictions are equal
             System.out.println("Predictions are equal to tensorflow");
@@ -86,8 +83,8 @@ public class ModifyMNISTMLP {
             throw new RuntimeException("Predictions don't match!");
         }
 
-        //Now to run with the samediff executor, with input_b array expecting to get prediction_b
-        SameDiff graphSD = TFGraphMapper.importGraph(new File(FROZEN_MLP)); //Reimport graph here, necessary for the 1.0 alpha release
+        //Now to run with input_b array expecting to get prediction_b
+        SameDiff graphSD = importer.runImport(FROZEN_MLP, Collections.emptyMap(), false, false);
         //INDArray samediffPred = graphSD.output(inputsPredictions, "prediction_a").get("prediction_a");
 
         placeholderValue = inputoutputPairs.get(1).getFirst();

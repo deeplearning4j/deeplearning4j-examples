@@ -22,6 +22,7 @@ target/
 logs/
 *.ser
 *.log
+hs_err_pid*.log
 *.ipynb_checkpoints
 *.pyc
 graph-tmp/

@@ -19,27 +19,21 @@
 
 package org.deeplearning4j.datapipelineexamples.analysis;
 
-import org.apache.spark.SparkConf;
-import org.apache.spark.api.java.JavaRDD;
-import org.apache.spark.api.java.JavaSparkContext;
-import org.deeplearning4j.datapipelineexamples.utils.DownloaderUtility;
 import org.datavec.api.records.reader.RecordReader;
 import org.datavec.api.records.reader.impl.csv.CSVRecordReader;
+import org.datavec.api.split.FileSplit;
 import org.datavec.api.transform.analysis.DataAnalysis;
 import org.datavec.api.transform.analysis.columns.DoubleAnalysis;
 import org.datavec.api.transform.schema.Schema;
 import org.datavec.api.transform.ui.HtmlAnalysis;
-import org.datavec.api.writable.Writable;
-import org.datavec.spark.transform.AnalyzeSpark;
-import org.datavec.spark.transform.misc.StringToWritablesFunction;
+import org.datavec.local.transforms.AnalyzeLocal;
+import org.deeplearning4j.datapipelineexamples.utils.DownloaderUtility;
 
 import java.io.File;
-import java.util.List;
 
 /**
- * Conduct and export some basic analysis on the Iris dataset, as a stand-alone .html file.
- *
- * This functionality is still fairly basic, but can still be useful for analysis and debugging.
+ * Conduct and export basic statistical analysis on the Iris dataset as a stand-alone
+ * {@code .html} report using DataVec Local ({@link AnalyzeLocal}).
  *
  * @author Alex Black
  */
@@ -52,36 +46,24 @@ public class IrisAnalysis {
             .addColumnInteger("Species")
             .build();
 
-        SparkConf conf = new SparkConf();
-        conf.setMaster("local[*]");
-        conf.setAppName("DataVec Example");
-
-        JavaSparkContext sc = new JavaSparkContext(conf);
-
         String directory = DownloaderUtility.IRISDATA.Download();
-        JavaRDD<String> stringData = sc.textFile(directory);
 
-        //We first need to parse this comma-delimited (CSV) format; we can do this using CSVRecordReader:
+        // Parse comma-delimited (CSV) records locally using CSVRecordReader:
         RecordReader rr = new CSVRecordReader();
-        JavaRDD<List<Writable>> parsedInputData = stringData.map(new StringToWritablesFunction(rr));
+        rr.initialize(new FileSplit(new File(directory)));
 
         int maxHistogramBuckets = 10;
-        DataAnalysis dataAnalysis = AnalyzeSpark.analyze(schema, parsedInputData, maxHistogramBuckets);
+        DataAnalysis dataAnalysis = AnalyzeLocal.analyze(schema, rr, maxHistogramBuckets);
 
         System.out.println(dataAnalysis);
 
-        //We can get statistics on a per-column basis:
-        DoubleAnalysis da = (DoubleAnalysis)dataAnalysis.getColumnAnalysis("Sepal length");
+        // We can get statistics on a per-column basis:
+        DoubleAnalysis da = (DoubleAnalysis) dataAnalysis.getColumnAnalysis("Sepal length");
         double minValue = da.getMin();
         double maxValue = da.getMax();
         double mean = da.getMean();
+        System.out.printf("Sepal length -> min=%.2f, max=%.2f, mean=%.2f%n", minValue, maxValue, mean);
 
         HtmlAnalysis.createHtmlAnalysisFile(dataAnalysis, new File("DataVecIrisAnalysis.html"));
-
-        //To write to HDFS instead:
-//        String htmlAnalysisFileContents = HtmlAnalysis.createHtmlAnalysisString(dataAnalysis);
-//        SparkUtils.writeStringToFile("hdfs://your/hdfs/path/here",htmlAnalysisFileContents,sc);
     }
-
-
 }

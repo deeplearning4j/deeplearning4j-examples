@@ -29,10 +29,12 @@ Reshaping
 Transforming NDArrays
 * [Nd4jEx10_ElementWiseOperation.java](./src/main/java/org/nd4j/examples/quickstart/Nd4jEx10_ElementWiseOperation.java)
 Even more operations like add row/col etc
-* [NumpyCheatSheet.java](NumpyCheatSheet.java) (FIXME???)
+* [NumpyCheatSheat.java](./src/main/java/org/nd4j/examples/quickstart/numpycheatsheet/NumpyCheatSheat.java)
 Examples to help NumPy users get acquainted with ND4J
 
 ## Advanced
+* [GpuDeviceFailoverExample.java](./src/main/java/org/nd4j/examples/advanced/devicemanagement/GpuDeviceFailoverExample.java)
+GPU device failover and multi-device memory management with DeviceMemoryManager: device registration and memory caps, routing policies, allocation tracking, memory-pressure callbacks, and OOM failover (GPU -> other GPU -> CPU -> surfaced OOM). Runs on any machine via the built-in memory-simulation mode; on real GPUs the CUDA allocator engages the same selection automatically, bounded by Nd4j.getEnvironment().setMaxDeviceMemory(bytes)
 * [MultiClassLogitExample.java](./src/main/java/org/nd4j/examples/advanced/lowlevelmodeling/MultiClassLogitExample.java)
 Multiclass logistic regression from scratch with ND4J
 * [WorkspacesExample.java](./src/main/java/org/nd4j/examples/advanced/memoryoptimization/WorkspacesExample.java)
@@ -46,5 +48,5 @@ Examples for binary and text serialization.
 * [Nd4jEx14_Normalizers.java](./src/main/java/org/nd4j/examples/advanced/operations/Nd4jEx14_Normalizers.java)
 Create and fit a normalizer, and save and restore it.
 * [CustomOpsExamples.java](./src/main/java/org/nd4j/examples/advanced/operations/CustomOpsExamples.java)
-**Only relevant to the 1.0.0-beta6 release**. There are some operations that were implemented in C++ that had not been mapped to Java. This example demonstrates how to access them using ND4J's DynamicCustomOp. As of the beta7 release all maps have corresponding Java mappings.
+Demonstrates invoking lower-level C++ operations directly via ND4J's `DynamicCustomOp` builder API.
 

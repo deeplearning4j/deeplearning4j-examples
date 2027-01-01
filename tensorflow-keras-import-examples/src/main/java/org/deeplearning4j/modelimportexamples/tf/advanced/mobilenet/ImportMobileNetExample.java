@@ -38,7 +38,7 @@ public class ImportMobileNetExample {
         // preprocess image with inception preprocessing
         INDArray preprocessedImage = inceptionPreprocessing(testImage, 224, 224);
 
-        SameDiff sd = tensorflowFrameworkImporter.runImport(modelFile.getAbsolutePath(), Collections.singletonMap("input",preprocessedImage),false);
+        SameDiff sd = tensorflowFrameworkImporter.runImport(modelFile.getAbsolutePath(), Collections.singletonMap("input", preprocessedImage), false, false);
         System.out.println(sd.summary());
 
 

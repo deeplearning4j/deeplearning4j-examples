@@ -19,37 +19,36 @@
 
 package org.deeplearning4j.datapipelineexamples.transform.basic;
 
-import org.apache.spark.SparkConf;
-import org.apache.spark.api.java.JavaRDD;
-import org.apache.spark.api.java.JavaSparkContext;
 import org.datavec.api.records.reader.RecordReader;
 import org.datavec.api.records.reader.impl.csv.CSVRecordReader;
+import org.datavec.api.split.FileSplit;
 import org.datavec.api.transform.ReduceOp;
 import org.datavec.api.transform.TransformProcess;
 import org.datavec.api.transform.reduce.Reducer;
 import org.datavec.api.transform.schema.Schema;
 import org.datavec.api.writable.Writable;
+import org.datavec.local.transforms.LocalTransformExecutor;
 import org.deeplearning4j.datapipelineexamples.utils.DownloaderUtility;
-import org.datavec.spark.transform.SparkTransformExecutor;
-import org.datavec.spark.transform.misc.StringToWritablesFunction;
-import org.datavec.spark.transform.misc.WritablesToStringFunction;
 import org.joda.time.DateTimeZone;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
- * In this simple example: We'll show how to combine multiple independent records by key.
- * Specifically, assume we have data like "person,country_visited,entry_time" and we want to know how many times
- * each person has entered each country.
+ * Combines multiple independent records by key using {@link LocalTransformExecutor}.
+ * Given {@code person,country_visited,entry_time}, computes how many times each person
+ * visited each country and their most recent entry timestamp.
+ *
  * @author Alex Black
  */
 public class PivotExample {
 
     public static String dataLocalPath;
-
-
 
     public static void main(String[] args) throws Exception {
         dataLocalPath = DownloaderUtility.BASICDATAVECEXAMPLE.Download();
@@ -58,11 +57,9 @@ public class PivotExample {
         //                 Step 1: Define the input data schema
         //=====================================================================
 
-        //Let's define the schema of the data that we want to import
-        //The order in which columns are defined here should match the order in which they appear in the input data
         Schema inputDataSchema = new Schema.Builder()
             .addColumnString("person")
-            .addColumnCategorical("country_visited", Arrays.asList("USA","Japan","China","India"))
+            .addColumnCategorical("country_visited", Arrays.asList("USA", "Japan", "China", "India"))
             .addColumnString("entry_time")
             .build();
 
@@ -71,62 +68,36 @@ public class PivotExample {
         //=====================================================================
 
         TransformProcess tp = new TransformProcess.Builder(inputDataSchema)
-            //First: let's parse the date format to epoch format
-            //Format for parsing times is as per http://www.joda.org/joda-time/apidocs/org/joda/time/format/DateTimeFormat.html
-            .stringToTimeTransform("entry_time", "YYYY/MM/dd", DateTimeZone.UTC )
-
-            //Let's first take the "country_visited" column and expand it to a one-hot representation
-            //So, "USA" becomes [1,0,0,0], "Japan" becomes [0,1,0,0], "China" becomes [0,0,1,0] etc
+            .stringToTimeTransform("entry_time", "YYYY/MM/dd", DateTimeZone.UTC)
             .categoricalToOneHot("country_visited")
-
-            //Reduction: For each person, count up the number of times they have
             .reduce(new Reducer.Builder(ReduceOp.Sum)
                 .keyColumns("person")
                 .maxColumn("entry_time")
                 .build())
-
-            //We can rename our columns
             .renameColumn("max(entry_time)", "most_recent_entry")
-
             .build();
 
-
-
         //=====================================================================
-        //      Step 3: Load our data and execute the operations on Spark
+        //      Step 3: Load data and execute transforms locally via DataVec
         //=====================================================================
 
-        SparkConf conf = new SparkConf();
-        conf.setMaster("local[*]");
-        conf.setAppName("DataVec Example");
+        File inputFile = new File(dataLocalPath, "PivotExampleData.csv");
+        List<String> inputDataCollected = Files.readAllLines(inputFile.toPath(), StandardCharsets.UTF_8);
 
-        JavaSparkContext sc = new JavaSparkContext(conf);
-
-        //Define the path to the data file. You could use a directory here if the data is in multiple files
-        //Normally just define your path like "file:/..." or "hdfs:/..."
-        String path = new File(dataLocalPath, "PivotExampleData.csv").getAbsolutePath();
-        JavaRDD<String> stringData = sc.textFile(path);
-
-        //We first need to parse this format. It's comma-delimited (CSV) format, so let's parse it using CSVRecordReader:
         RecordReader rr = new CSVRecordReader();
-        JavaRDD<List<Writable>> parsedInputData = stringData.map(new StringToWritablesFunction(rr));
+        rr.initialize(new FileSplit(inputFile));
 
-        //Now, let's execute the transforms we defined earlier:
-        JavaRDD<List<Writable>> processedData = SparkTransformExecutor.execute(parsedInputData, tp);
+        List<List<Writable>> parsedInputData = new ArrayList<>();
+        while (rr.hasNext()) {
+            parsedInputData.add(rr.next());
+        }
 
-        //For the sake of this example, let's collect the data locally and print it:
-        JavaRDD<String> processedAsString = processedData.map(new WritablesToStringFunction(","));
-        //processedAsString.saveAsTextFile("file://your/local/save/path/here");   //To save locally
-        //processedAsString.saveAsTextFile("hdfs://your/hdfs/save/path/here");   //To save to hdfs
+        List<List<Writable>> processedData = LocalTransformExecutor.execute(parsedInputData, tp);
+        List<String> processedCollected = processedData.stream()
+            .map(row -> row.stream().map(Object::toString).collect(Collectors.joining(",")))
+            .collect(Collectors.toList());
 
-        List<String> processedCollected = processedAsString.collect();
-        List<String> inputDataCollected = stringData.collect();
-
-        sc.stop();
-        Thread.sleep(2000); //Wait a few seconds for Spark to stop logging to console
-
-
-        //Finally: we'll print the schemas and results
+        // Print schemas and results
         System.out.println("\n\n---- Original Data Schema ----");
         System.out.println(inputDataSchema);
 
@@ -135,13 +106,15 @@ public class PivotExample {
         System.out.println(finalDataSchema);
 
         System.out.println("\n\n---- Original Data ----");
-        for(String s : inputDataCollected) System.out.println(s);
+        for (String s : inputDataCollected) {
+            System.out.println(s);
+        }
 
         System.out.println("\n\n---- Processed Data ----");
-        for(String s : processedCollected) System.out.println(s);
-
+        for (String s : processedCollected) {
+            System.out.println(s);
+        }
 
         System.out.println("\n\nDONE");
     }
-
 }

@@ -59,7 +59,7 @@ public class OnnxImportSave {
         //note we call true on a parameter called suggestDynamicVariables
         //the reason for this is we execute the graph in an eager fashion in order to compute shapes of different outputs at different points in the graph
         //not all graphs may have well defined input shapes though if this is the case, instead pass in dummy ndarrays in to the placeholder map
-        SameDiff sameDiff = onnxFrameworkImporter.runImport(new File(modelDir,MODEL_FILE_NAME).getAbsolutePath(), Collections.emptyMap(), true);
+        SameDiff sameDiff = onnxFrameworkImporter.runImport(new File(modelDir,MODEL_FILE_NAME).getAbsolutePath(), Collections.emptyMap(), true, false);
         //print the graph showing that it imported
         System.out.println(sameDiff.summary());
         //save the model as samediff flatbuffers format
