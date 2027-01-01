@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 
 /**
  * A port of the post processing for yolov4 to java from:
- * https://github.com/onnx/models/tree/main/vision/object_detection_segmentation/yolov4
+ * https://github.com/onnx/models/tree/main/validated/vision/object_detection_segmentation/yolov4
  *
  * @author Adam Gibson
  */

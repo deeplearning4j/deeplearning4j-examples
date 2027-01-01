@@ -33,7 +33,7 @@ public class OnnxImportSave {
      * https://github.com/onnx/models/
      *
      * The model we are focusing on in this example is the yolov4 model found here:
-     * https://github.com/onnx/models/tree/main/vision/object_detection_segmentation/yolov4
+     * https://github.com/onnx/models/tree/main/validated/vision/object_detection_segmentation/yolov4
      *
      * Note that not all models may work. Please check with us on the forums before importing your model
      * and we can help you check coverage.
@@ -44,7 +44,7 @@ public class OnnxImportSave {
      * This is common with pytorch.
      */
     public final static String MODEL_FILE_NAME = "yolov4.onnx";
-    public final static String YOLOV4_URL = "https://github.com/onnx/models/raw/main/vision/object_detection_segmentation/yolov4/model/" + MODEL_FILE_NAME;
+    public final static String YOLOV4_URL = "https://github.com/onnx/models/raw/main/validated/vision/object_detection_segmentation/yolov4/model/" + MODEL_FILE_NAME;
 
     public static void main(String...args) throws Exception {
         //first create an importer which reads resource definitions such as available onnx and nd4j ops and uses those to parse files

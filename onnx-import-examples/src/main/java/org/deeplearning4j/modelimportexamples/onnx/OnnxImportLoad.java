@@ -49,7 +49,8 @@ public class OnnxImportLoad {
         //print the input names
         System.out.println(sameDiff.inputs());
         //print the shape of the input so we know what to feed the model
-        System.out.println(Arrays.toString(sameDiff.getVariable(sameDiff.inputs().get(0)).getShape()));
+        String inputName = sameDiff.inputs().isEmpty() ? "input_1:0" : sameDiff.inputs().get(0);
+        System.out.println(inputName + " shape: " + Arrays.toString(sameDiff.getVariable(inputName).getShape()));
 
     }
 
