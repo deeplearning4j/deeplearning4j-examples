@@ -324,6 +324,9 @@ Examples are separated into "quickstart" and "advanced" within each project. Bel
 - [DSPDiskCacheAndTritonExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPDiskCacheAndTritonExample.java) -- **NEW** Disk cache and Triton compilation cache
 - [DSPModesAndCachingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPModesAndCachingExample.java) -- **NEW** Side-by-side live DSP mode benchmark/accuracy matrix (`GraphExecutionMode`, `DspCompilationMode`) and end-to-end DSP caching (`DspPlanDiskCache` cold→warm→invalidate, shape-keyed plan cache, replay cache telemetry, unified `DiskCaches` report/purge)
 - [DSPDiagnosticsAndDebuggingExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/DSPDiagnosticsAndDebuggingExample.java) -- **NEW** Diagnostics, debugging, plan introspection
+- [KernelSpecSideLoaderExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/KernelSpecSideLoaderExample.java) -- **NEW** Runtime JSON v2 custom kernel side-loading, transactional verification (`KernelSpecTester`), SameDiff DSP execution, and SHA-256 integrity pinning
+- [KernelSpecTuningAndAutoTunerExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/KernelSpecTuningAndAutoTunerExample.java) -- **NEW** Per-backend hardware tuning packs, `KernelSpecAutoTuner` starter-pack export and verify-first sweep, and `benchmarkAndVerify`
+- [KernelSpecRewritesAndPoliciesExample](samediff-examples/src/main/java/org/nd4j/examples/samediff/advanced/execution/KernelSpecRewritesAndPoliciesExample.java) -- **NEW** Declarative SameDiff subgraph rewrite/fusion rules (`rewrites[]`), external fan-out/protected-output safety, and runtime policy overrides (`policies[]`)
 
 #### Advanced: LLM Generation Pipeline (NEW)
 

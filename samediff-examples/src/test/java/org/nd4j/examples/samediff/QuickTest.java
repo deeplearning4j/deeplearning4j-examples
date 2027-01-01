@@ -3,6 +3,9 @@ package org.nd4j.examples.samediff;
 import org.junit.jupiter.api.Test;
 import org.nd4j.examples.samediff.advanced.execution.DSPExecutionExample;
 import org.nd4j.examples.samediff.advanced.execution.DSPModesAndCachingExample;
+import org.nd4j.examples.samediff.advanced.execution.KernelSpecRewritesAndPoliciesExample;
+import org.nd4j.examples.samediff.advanced.execution.KernelSpecSideLoaderExample;
+import org.nd4j.examples.samediff.advanced.execution.KernelSpecTuningAndAutoTunerExample;
 import org.nd4j.examples.samediff.advanced.generation.ConstrainedJsonAndToolCallingExample;
 import org.nd4j.examples.samediff.advanced.generation.KVCacheManagementExample;
 import org.nd4j.examples.samediff.advanced.generation.MultiLoraServingExample;
@@ -66,6 +69,19 @@ public class QuickTest {
         System.out.println("Begin running DiffusionGenerationExample");
         DiffusionGenerationExample.main(new String[]{});
         System.out.println("End running DiffusionGenerationExample");
+    }
+
+    @Test
+    public void testKernelSpecSideLoaderAndTuningExamples() throws Exception {
+        System.out.println("Begin running KernelSpecSideLoaderExample");
+        KernelSpecSideLoaderExample.main(new String[]{});
+        System.out.println("End running KernelSpecSideLoaderExample");
+        System.out.println("Begin running KernelSpecTuningAndAutoTunerExample");
+        KernelSpecTuningAndAutoTunerExample.main(new String[]{});
+        System.out.println("End running KernelSpecTuningAndAutoTunerExample");
+        System.out.println("Begin running KernelSpecRewritesAndPoliciesExample");
+        KernelSpecRewritesAndPoliciesExample.main(new String[]{});
+        System.out.println("End running KernelSpecRewritesAndPoliciesExample");
     }
 
 }
