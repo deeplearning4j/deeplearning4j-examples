@@ -1,22 +1,37 @@
 # Eclipse Deeplearning4J Examples
 
-## Release: `1.0.0-rewrite-alpha`
+## Release: `1.0.0-rewrite-alpha` (New Default Branch)
 
-> **These examples target Eclipse Deeplearning4j `1.0.0-rewrite-alpha` on Maven Central.**
+> **`master` now hosts the Eclipse Deeplearning4j `1.0.0-rewrite` release line, targeting `1.0.0-rewrite-alpha` on Maven Central.**
 >
-> The Maven groupId has been fully migrated to **`org.eclipse.deeplearning4j`** for all artifacts.
+> This is the major rewrite of Eclipse Deeplearning4j featuring the unified **`org.eclipse.deeplearning4j`**
+> Maven groupId, Java 11+ baseline, SameDiff & Dynamic Shape Plan (DSP) compiled execution, LLM/VLM/Audio/Diffusion
+> pipelines, and multi-backend acceleration (CPU, CUDA 12.6/12.9/13.1/13.5, Vulkan, Metal, ZLUDA/ROCm, TPU, Hexagon, SDX).
 > Java source packages (`org.deeplearning4j`, `org.nd4j`, `org.datavec`) have **not** been renamespaced yet --
-> that is planned for a future release. New modules (LLM, VLM, audio, OmniHub) use the new
-> `org.eclipse.deeplearning4j.*` Java packages.
+> that is planned for a future release, while new modules (LLM, VLM, audio, OmniHub) use `org.eclipse.deeplearning4j.*`.
 >
-> **What changed in `1.0.0-rewrite-alpha`:**
+> **What changed in `1.0.0-rewrite-alpha` (vs. legacy `1.0.0-M2.1`):**
 > - Java 11 minimum (was Java 8)
+> - Unified Maven groupId `org.eclipse.deeplearning4j` across all artifacts (replaces `org.deeplearning4j` / `org.nd4j` / `org.datavec`)
 > - Release artifacts resolve directly from Maven Central (`1.0.0-rewrite-alpha`); optional nightly snapshots resolve from `https://central.sonatype.com/repository/maven-snapshots/`
-> - CUDA backend updated to `nd4j-cuda-12.9-platform` (was `nd4j-cuda-10.2-platform`)
+> - CUDA backend updated to `nd4j-cuda-12.9-platform` (also `12.6`, `13.1`, `13.5`; was `nd4j-cuda-10.2-platform`)
 > - All active module versions normalized to `1.0.0-rewrite-alpha`
-> - New examples: LLM text generation, VLM document understanding, speech-to-text,
->   GGML/GGUF import, OmniHub model hub, LoRA/PEFT fine-tuning, knowledge distillation,
->   mixed precision training, capsule networks, self-attention, and more
+> - New examples: LLM text generation, VLM document understanding, speech-to-text/TTS, diffusion,
+>   GGML/GGUF & SafeTensors import, OmniHub model hub, LoRA/PEFT fine-tuning, knowledge distillation,
+>   DSP compiled execution, SDX mobile/WebGPU/WASM runtimes, and more
+
+### Looking for the Old (`1.0.0-M2.1`) Examples?
+
+The pre-rewrite `master` branch (targeting DL4J **`1.0.0-M2.1`**, Java 8, legacy `org.deeplearning4j` / `org.nd4j` / `org.datavec` Maven groupIds, CUDA 10.2, and legacy Apache Spark / RL4J examples) has been preserved on the **[`1.0.0-M2.1`](https://github.com/deeplearning4j/deeplearning4j-examples/tree/1.0.0-M2.1)** branch:
+
+```bash
+# Clone the legacy 1.0.0-M2.1 examples directly
+git clone -b 1.0.0-M2.1 https://github.com/deeplearning4j/deeplearning4j-examples.git
+
+# Or switch an existing clone to the legacy 1.0.0-M2.1 branch
+git fetch origin 1.0.0-M2.1
+git checkout 1.0.0-M2.1
+```
 
 ---
 
