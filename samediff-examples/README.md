@@ -77,6 +77,8 @@ VLM fine-tuning and evaluation -- `ImageTiler` high-resolution document tiling, 
 Live VLM supervised fine-tuning across all regimes side-by-side: projector-only alignment (LLaVA Stage 1), frozen vision + LLM LoRA (with adapter save/reload and `mergeAndExport()` parity), dual Vision-Encoder LoRA + LLM LoRA, LoHa & AdaLoRA, and full end-to-end VLM fine-tuning
 * [VlmPostTrainingAlignmentAndDistillationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmPostTrainingAlignmentAndDistillationExample.java)
 VLM post-training pipeline: image-aware verifiable-reward `VlmGRPOTrainer` RL alignment (with frozen vision encoder verification), multimodal preference optimization (`DPOTrainer` vs reference-free `ORPOTrainer`), and combined logit+feature Teacher-to-Student VLM knowledge distillation
+* [VlmMultiFormatFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vlm/VlmMultiFormatFineTuningExample.java)
+Multi-format image/video-to-text VLM fine-tuning: `VlmDatasetLoader` across LLaVA JSON, OpenAI Vision (base64 data URI), Parquet (embedded PNG bytes), WebDataset `.tar`, and Video-QA (`frames`), plus end-to-end `VlmTrainingPipeline.trainFromFile(...)` with a frozen vision encoder and exact token-level response masking
 
 ### Vision & Image Diffusion Fine-Tuning (NEW)
 * [ImageModelFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/vision/ImageModelFineTuningExample.java)
@@ -87,6 +89,8 @@ End-to-end fine-tuning for both discriminative vision backbones (linear probing,
 OpenAI Whisper speech-to-text: model download, transcription, mel spectrogram extraction, audio preprocessing, tokenizer inspection
 * [AudioAsrWhisperFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/AudioAsrWhisperFineTuningExample.java)
 Live Whisper/ASR speech-to-text fine-tuning with log-mel spectrograms and SpecAugment: frozen audio encoder + decoder LoRA (with merge parity), dual encoder+decoder LoRA, DoRA & AdaLoRA edge adapters, full encoder-decoder fine-tuning, and Distil-Whisper teacher-to-student distillation
+* [AudioAsrAndTtsFileFineTuningExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/AudioAsrAndTtsFileFineTuningExample.java)
+File-driven ASR & TTS fine-tuning: `AsrDatasetLoader` (NeMo/Whisper JSONL, LibriSpeech, Common Voice TSV, Parquet, WebDataset `.tar`) + `AsrTrainingPipeline` (`SEQ2SEQ` & `CTC`) and `TtsDatasetLoader` (LJSpeech `metadata.csv` + auto resampling) + conditioned `TtsTrainingPipeline` (`text_ids` & `speaker_embedding`)
 * [TtsSpeechSynthesisExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsSpeechSynthesisExample.java)
 Kokoro and Piper neural TTS inference -- `PronunciationReplacer` (spoken forms & IPA overrides), voice style blending, streaming synthesis, WAV export, and `AudioResampler`
 * [TtsTrainingPipelineExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/modeling/audio/TtsTrainingPipelineExample.java)
@@ -181,6 +185,10 @@ Learning rate schedule configurations (cosine, linear warmup, etc.)
 RL alignment (RLHF/GRPO/DPO) training configurations
 * [DataCurationPipelineExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/DataCurationPipelineExample.java)
 Data curation pipeline for LLM training data
+* [FineTuneDataFormatsAndSftExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/FineTuneDataFormatsAndSftExample.java)
+Unified fine-tuning data formats & containers: `FineTuneDatasetLoader` (OpenAI messages/tools, ShareGPT, Alpaca, FIM, CSV), pure-Java `ParquetTableReader`, `WebDatasetReader` (`.tar.gz`), `MemmapTokenDatasetIterator`, `ChatTemplate` (`GEMMA`/`MISTRAL`/`QWEN`), `TokenizedTextDataIterator.forSFT`, `FineTuneJsonl` bridge, and `SFTTrainingPipeline.trainFromFile(...)`
+* [RLAlignmentAndAbliterationExample.java](./src/main/java/org/nd4j/examples/samediff/quickstart/training/RLAlignmentAndAbliterationExample.java)
+End-to-end file-driven RL alignment (DPO, SimPO, ORPO, KTO, and online verifiable-reward GRPO via `RLAlignmentPipeline`) plus training-free `AbliterationWorkflow` with contrastive prompt activation probing and quantized-weight safety
 
 ### Advanced: Dynamic Shape Plan (DSP) Execution
 
