@@ -28,11 +28,11 @@ information regarding copyright ownership.
     <!-- Group-ID, artifact ID and version of the project. You can modify these as you want -->
     <groupId>org.eclipse.deeplearning4j</groupId>
     <artifactId>deeplearning4j-example-sample</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0-rewrite-alpha</version>
 
     <!-- Properties Section. Change ND4J versions or backend here, if required -->
     <properties>
-        <dl4j-master.version>1.0.0-SNAPSHOT</dl4j-master.version>
+        <dl4j-master.version>1.0.0-rewrite-alpha</dl4j-master.version>
         <!-- Switch nd4j.backend here or via -Dnd4j.backend=<artifactId> for hardware acceleration:
              nd4j-native (CPU, default), nd4j-cuda-12.9-platform (NVIDIA CUDA),
              nd4j-vulkan-platform (cross-vendor Vulkan GPU meta-backend: NVIDIA/AMD/Intel/Broadcom V3D/Mobile/MoltenVK),
@@ -124,7 +124,7 @@ information regarding copyright ownership.
 
             mvn package
             cd target
-            java -cp deeplearning4j-example-sample-1.0.0-SNAPSHOT-bin.jar org.deeplearning4j.example.sample.MyClass
+            java -cp deeplearning4j-example-sample-1.0.0-rewrite-alpha-bin.jar org.deeplearning4j.example.sample.MyClass
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

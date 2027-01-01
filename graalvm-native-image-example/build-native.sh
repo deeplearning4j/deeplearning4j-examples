@@ -20,7 +20,7 @@
 # Prerequisites:
 #   - GraalVM JDK 17+ with native-image tool installed
 #     (sdkman: sdk install java 21.0.10-graal; gu install native-image)
-#   - ND4J SNAPSHOT jars installed in local ~/.m2 (run the framework build first)
+#   - ND4J 1.0.0-rewrite-alpha jars (resolved from Maven Central or local ~/.m2)
 #
 # Usage:
 #   ./build-native.sh [extra mvn args]

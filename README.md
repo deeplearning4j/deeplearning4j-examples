@@ -1,21 +1,19 @@
 # Eclipse Deeplearning4J Examples
 
-## Branch: `1.0.0-rewrite` -- Bridge Release
+## Release: `1.0.0-rewrite-alpha`
 
-> **This branch is a bridge release targeting DL4J `1.0.0-SNAPSHOT`.**
+> **These examples target Eclipse Deeplearning4j `1.0.0-rewrite-alpha` on Maven Central.**
 >
 > The Maven groupId has been fully migrated to **`org.eclipse.deeplearning4j`** for all artifacts.
 > Java source packages (`org.deeplearning4j`, `org.nd4j`, `org.datavec`) have **not** been renamespaced yet --
 > that is planned for a future release. New modules (LLM, VLM, audio, OmniHub) use the new
-> `org.eclipse.deeplearning4j.*` Java packages. This branch exists to let users build and run
-> examples against the current `1.0.0-SNAPSHOT` artifacts while the full package renamespacing
-> is still in progress.
+> `org.eclipse.deeplearning4j.*` Java packages.
 >
-> **What changed from master:**
+> **What changed in `1.0.0-rewrite-alpha`:**
 > - Java 11 minimum (was Java 8)
-> - Snapshot repository moved to `https://central.sonatype.com/repository/maven-snapshots/`
+> - Release artifacts resolve directly from Maven Central (`1.0.0-rewrite-alpha`); optional nightly snapshots resolve from `https://central.sonatype.com/repository/maven-snapshots/`
 > - CUDA backend updated to `nd4j-cuda-12.9-platform` (was `nd4j-cuda-10.2-platform`)
-> - All module versions normalized to `1.0.0-SNAPSHOT`
+> - All active module versions normalized to `1.0.0-rewrite-alpha`
 > - New examples: LLM text generation, VLM document understanding, speech-to-text,
 >   GGML/GGUF import, OmniHub model hub, LoRA/PEFT fine-tuning, knowledge distillation,
 >   mixed precision training, capsule networks, self-attention, and more
@@ -57,7 +55,7 @@ Artifact IDs remain the same (e.g., `deeplearning4j-core`, `nd4j-native`, `datav
 > `org.eclipse.deeplearning4j.*` packages. A complete package renamespacing of all modules is
 > planned for a future release.
 
-Snapshot dependencies resolve from:
+Release artifacts (`1.0.0-rewrite-alpha`) resolve directly from **Maven Central**. Optional nightly snapshot dependencies resolve from:
 ```
 https://central.sonatype.com/repository/maven-snapshots/
 ```

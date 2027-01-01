@@ -27,7 +27,7 @@ information regarding copyright ownership.
 
     <groupId>org.eclipse.deeplearning4j</groupId>
     <artifactId>nd4j-ndarray-examples</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0-rewrite-alpha</version>
     <name>ND4J Examples operating on ndarrays</name>
     <description>Working with NDArrays</description>
 
@@ -51,7 +51,7 @@ information regarding copyright ownership.
 
 
     <properties>
-        <dl4j-master.version>1.0.0-SNAPSHOT</dl4j-master.version>
+        <dl4j-master.version>1.0.0-rewrite-alpha</dl4j-master.version>
         <!-- Switch nd4j.backend here or via -Dnd4j.backend=<artifactId> for hardware acceleration:
              nd4j-native (CPU, default), nd4j-cuda-12.9-platform (NVIDIA CUDA),
              nd4j-vulkan-platform (Vulkan GPU), nd4j-metal (Apple Silicon Metal),

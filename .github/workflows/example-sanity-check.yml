@@ -1,8 +1,8 @@
 on:
   push:
-    branches: [ "1.0.0-rewrite" ]
+    branches: [ "master", "1.0.0-rewrite" ]
   pull_request:
-    branches: [ "1.0.0-rewrite" ]
+    branches: [ "master", "1.0.0-rewrite" ]
   schedule:
     - cron: "0 */12 * * *"
   workflow_dispatch:

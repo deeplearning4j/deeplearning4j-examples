@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Branch: `1.0.0-rewrite`
+## Release Line: `1.0.0-rewrite-alpha` (`master` / `1.0.0-rewrite`)
 
 This is a **bridge release** branch. The Maven groupId migration to `org.eclipse.deeplearning4j` is complete, but Java package renamespacing (e.g., `org.deeplearning4j` -> new namespace) has **not** happened yet. That is planned for a future release.
 
@@ -48,13 +48,13 @@ cd dl4j-examples && mvn clean install -Dnd4j.backend=nd4j-cuda-12.9-platform
 
 ## DL4J Version
 
-All modules target DL4J stack version **1.0.0-SNAPSHOT** (`dl4j-master.version` property in each pom.xml).
+All modules target DL4J stack version **1.0.0-rewrite-alpha** (`dl4j-master.version` property in each pom.xml), published to Maven Central.
 
 Maven groupId is the unified **`org.eclipse.deeplearning4j`** for all artifacts. Artifact IDs remain the same (e.g., `nd4j-native`, `deeplearning4j-core`, `datavec-api`).
 
 Java import packages are still the legacy names (`org.deeplearning4j`, `org.nd4j`, `org.datavec`) -- only the Maven groupId has changed so far.
 
-Snapshot dependencies resolve from `https://central.sonatype.com/repository/maven-snapshots/`.
+Release dependencies resolve directly from Maven Central; optional snapshot dependencies resolve from `https://central.sonatype.com/repository/maven-snapshots/`.
 
 ## Hardware Backend Switching
 

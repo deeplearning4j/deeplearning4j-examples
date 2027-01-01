@@ -59,10 +59,10 @@ These files are automatically picked up by native-image when the jars are on the
    native-image --version
    ```
 
-2. **ND4J SNAPSHOT jars** in `~/.m2` (installed by the framework build):
+2. **ND4J `1.0.0-rewrite-alpha` jars** (resolved automatically from Maven Central, or installed locally in `~/.m2`):
 
    ```bash
-   ls ~/.m2/repository/org/eclipse/deeplearning4j/nd4j-native/1.0.0-SNAPSHOT/
+   ls ~/.m2/repository/org/eclipse/deeplearning4j/nd4j-native/1.0.0-rewrite-alpha/
    ```
 
    If the jars are missing, build the framework first:
@@ -162,9 +162,8 @@ These classes must NOT be initialized at image build time:
 **`ERROR: native-image not found on PATH`**
 Install GraalVM and add it to PATH. See Prerequisites above.
 
-**`Could not find artifact org.eclipse.deeplearning4j:nd4j-native:jar:1.0.0-SNAPSHOT`**
-Build the framework first (see Prerequisites). The `-nsu` flag prevents Maven from trying
-to download SNAPSHOT updates from remote — jars must already be in `~/.m2`.
+**`Could not find artifact org.eclipse.deeplearning4j:nd4j-native:jar:1.0.0-rewrite-alpha`**
+Ensure Maven can reach Maven Central (remove `-nsu` / `-o` if dependencies have not yet been cached in `~/.m2`), or build the framework locally first.
 
 **`UnsatisfiedLinkError` at runtime**
 The `.so` file was not bundled. Check that `-H:IncludeResources=.*\.so$` is in the buildArgs.

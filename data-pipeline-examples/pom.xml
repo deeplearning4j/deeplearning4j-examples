@@ -24,12 +24,12 @@
 
     <groupId>org.eclipse.deeplearning4j</groupId>
     <artifactId>data-pipeline-examples</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0-rewrite-alpha</version>
     <name>Building a data pipeline prior to modeling</name>
     <description>Loading raw data and processing it before training</description>
 
     <properties>
-        <dl4j-master.version>1.0.0-SNAPSHOT</dl4j-master.version>
+        <dl4j-master.version>1.0.0-rewrite-alpha</dl4j-master.version>
         <!-- Change the nd4j.backend property to nd4j-cuda-12.9-platform to use CUDA GPUs -->
         <!-- <nd4j.backend>nd4j-cuda-12.9-platform</nd4j.backend> -->
         <nd4j.backend>nd4j-native</nd4j.backend>
