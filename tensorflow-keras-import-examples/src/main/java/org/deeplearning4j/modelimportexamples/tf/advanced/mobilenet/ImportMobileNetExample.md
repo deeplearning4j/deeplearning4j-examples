@@ -2,7 +2,7 @@
 Import a Tensorflow model, specifically mobilenet into SameDiff and run inference on it to give the same metrics as those obtained in Tensorflow.
 
 #### Modelling Statement:
-This is an import of the Google mobile net example available here - https://storage.googleapis.com/mobilenet_v2/checkpoints/mobilenet_v2_1.0_224.tgz
+This is an import of the Google mobile net example available here - https://storage.googleapis.com/download.tensorflow.org/models/tflite_11_05_08/mobilenet_v2_1.0_224.tgz
 
 ##### Modeling Metrics:
 Accuracy: 84 % 

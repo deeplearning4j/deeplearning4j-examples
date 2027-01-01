@@ -48,6 +48,7 @@ information regarding copyright ownership.
         <javacpp.version>1.5.7</javacpp.version>
         <tensorflow.version>1.15.5</tensorflow.version>
         <tensorflow-lite.version>2.20.0-1.5.13</tensorflow-lite.version>
+        <hdf5.version>1.14.3-1.5.10</hdf5.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <junit.version>5.10.2</junit.version>
     </properties>
@@ -128,6 +129,11 @@ information regarding copyright ownership.
             <groupId>org.bytedeco</groupId>
             <artifactId>tensorflow-lite-platform</artifactId>
             <version>${tensorflow-lite.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>hdf5-platform</artifactId>
+            <version>${hdf5.version}</version>
         </dependency>
 
         <!-- Test dependency. Ignore for your own application. -->
