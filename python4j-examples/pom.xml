@@ -27,12 +27,12 @@
 
     <groupId>org.eclipse.deeplearning4j</groupId>
     <artifactId>python4j-examples</artifactId>
-    <version>1.0.0-rewrite-alpha</version>
+    <version>1.0.0-rewrite-alpha2</version>
     <name>Python4j Examples</name>
     <description>Python interop examples using Python4j: execute Python from Java, exchange variables, and bridge NumPy arrays to INDArrays</description>
 
     <properties>
-        <dl4j-master.version>1.0.0-rewrite-alpha</dl4j-master.version>
+        <dl4j-master.version>1.0.0-rewrite-alpha2</dl4j-master.version>
         <!-- Change the nd4j.backend property to nd4j-cuda-12.9-platform to use CUDA GPUs -->
         <!-- <nd4j.backend>nd4j-cuda-12.9-platform</nd4j.backend> -->
         <nd4j.backend>nd4j-native</nd4j.backend>

@@ -25,12 +25,12 @@
 
     <groupId>org.eclipse.deeplearning4j</groupId>
     <artifactId>graalvm-native-image-example</artifactId>
-    <version>1.0.0-rewrite-alpha</version>
+    <version>1.0.0-rewrite-alpha2</version>
     <name>GraalVM Native Image + ND4J Example</name>
     <description>Demonstrates running ND4J and SameDiff compiled to a GraalVM native executable</description>
 
     <properties>
-        <dl4j-master.version>1.0.0-rewrite-alpha</dl4j-master.version>
+        <dl4j-master.version>1.0.0-rewrite-alpha2</dl4j-master.version>
         <nd4j.backend>nd4j-native</nd4j.backend>
         <mainClass>org.nd4j.examples.graalvm.NativeImageInferenceExample</mainClass>
         <java.version>11</java.version>

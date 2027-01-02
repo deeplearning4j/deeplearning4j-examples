@@ -1,6 +1,6 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
-//DEPS org.eclipse.deeplearning4j:deeplearning4j-core:1.0.0-rewrite-alpha
-//DEPS org.eclipse.deeplearning4j:nd4j-native:1.0.0-rewrite-alpha
+//DEPS org.eclipse.deeplearning4j:deeplearning4j-core:1.0.0-rewrite-alpha2
+//DEPS org.eclipse.deeplearning4j:nd4j-native:1.0.0-rewrite-alpha2
 /* *****************************************************************************
  *
  *

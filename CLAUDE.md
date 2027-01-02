@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Release Line: `1.0.0-rewrite-alpha` (`master` / `1.0.0-rewrite`)
+## Release Line: `1.0.0-rewrite-alpha2` (`master` / `1.0.0-rewrite`)
 
 This is a **bridge release** branch. The Maven groupId migration to `org.eclipse.deeplearning4j` is complete, but Java package renamespacing (e.g., `org.deeplearning4j` -> new namespace) has **not** happened yet. That is planned for a future release.
 
@@ -48,7 +48,7 @@ cd dl4j-examples && mvn clean install -Dnd4j.backend=nd4j-cuda-12.9-platform
 
 ## DL4J Version
 
-All modules target DL4J stack version **1.0.0-rewrite-alpha** (`dl4j-master.version` property in each pom.xml), published to Maven Central.
+All modules target DL4J stack version **1.0.0-rewrite-alpha2** (`dl4j-master.version` property in each pom.xml), published to Maven Central.
 
 Maven groupId is the unified **`org.eclipse.deeplearning4j`** for all artifacts. Artifact IDs remain the same (e.g., `nd4j-native`, `deeplearning4j-core`, `datavec-api`).
 

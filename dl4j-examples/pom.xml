@@ -27,12 +27,12 @@ information regarding copyright ownership.
 
     <groupId>org.eclipse.deeplearning4j</groupId>
     <artifactId>dl4j-examples</artifactId>
-    <version>1.0.0-rewrite-alpha</version>
+    <version>1.0.0-rewrite-alpha2</version>
     <name>Introduction to DL4J</name>
     <description>A set of examples introducing the DL4J framework</description>
 
     <properties>
-        <dl4j-master.version>1.0.0-rewrite-alpha</dl4j-master.version>
+        <dl4j-master.version>1.0.0-rewrite-alpha2</dl4j-master.version>
         <!-- Switch nd4j.backend here or via -Dnd4j.backend=<artifactId> for hardware acceleration:
              nd4j-native (CPU, default), nd4j-cuda-12.9-platform (NVIDIA CUDA),
              nd4j-vulkan-platform (Vulkan GPU), nd4j-metal (Apple Silicon Metal),

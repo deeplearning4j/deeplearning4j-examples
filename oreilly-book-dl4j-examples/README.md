@@ -2,7 +2,7 @@
 
 > **ARCHIVAL — DO NOT USE FOR NEW PROJECTS.**
 >
-> This directory is preserved strictly as historical companion code for the O'Reilly *Deep Learning* book (targeting legacy pre-`1.0.0-rewrite` DL4J `1.0.0-beta*` releases, old `org.deeplearning4j` / `org.nd4j` groupIds, and removed Apache Spark / RL4J modules). It is **not** maintained for Eclipse Deeplearning4j `1.0.0-rewrite` and will not build against `1.0.0-rewrite-alpha`.
+> This directory is preserved strictly as historical companion code for the O'Reilly *Deep Learning* book (targeting legacy pre-`1.0.0-rewrite` DL4J `1.0.0-beta*` releases, old `org.deeplearning4j` / `org.nd4j` groupIds, and removed Apache Spark / RL4J modules). It is **not** maintained for Eclipse Deeplearning4j `1.0.0-rewrite` and will not build against `1.0.0-rewrite-alpha2`.
 >
 > **For `1.0.0-rewrite` examples**, use the active top-level modules in this repository instead:
 > - [`../samediff-examples`](../samediff-examples) — Primary API: SameDiff, DSP execution & caching, LLMs, VLMs, TTS/STT, Diffusion, PEFT/LoRA/RL
